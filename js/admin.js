@@ -21,11 +21,12 @@
     Cancelled: "st-cancelled"
   };
 
-  var VALID_VIEWS = { overview: 1, orders: 1, customers: 1 };
+  var VALID_VIEWS = { overview: 1, orders: 1, customers: 1, products: 1 };
   var VIEW_META = {
     overview: { title: "Overview", eyebrow: "Sales monitoring" },
     orders: { title: "Orders", eyebrow: "Sales records" },
-    customers: { title: "Customers", eyebrow: "People" }
+    customers: { title: "Customers", eyebrow: "People" },
+    products: { title: "Products & stock", eyebrow: "Inventory" }
   };
 
   function $(sel, ctx) { return (ctx || document).querySelector(sel); }
@@ -182,13 +183,14 @@
     var meta = VIEW_META[name];
     $("#viewTitle").textContent = meta.title;
     $("#viewEyebrow").textContent = meta.eyebrow;
-    ["overview", "orders", "customers"].forEach(function (v) {
+    ["overview", "orders", "customers", "products"].forEach(function (v) {
       var el = document.getElementById("view" + v.charAt(0).toUpperCase() + v.slice(1));
       if (el) el.hidden = v !== name;
     });
     $$(".side-link").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.view === name);
     });
+    if (name === "products") renderProductsView();
   }
 
   $$(".side-link").forEach(function (btn) {
@@ -455,9 +457,114 @@
     renderRecentOrders();
     renderOrders();
     renderCustomers();
+    if (state.view === "products") renderProductsView();
     var orders = DB.getOrders();
     $("#navOrdersCount").textContent = String(orders.length);
   }
+
+  /* ============================================================
+     PRODUCTS + STOCK
+     ============================================================ */
+  var CATALOGUE = window.CAP_PRODUCTS || [];
+
+  function renderStockKPIs() {
+    var grid = $("#stockKpiGrid");
+    if (!grid) return;
+    var stock = DB.getStock ? DB.getStock() : {};
+    var total = 0, low = 0, out = 0;
+    CATALOGUE.forEach(function (p) {
+      var s = stock[p.id] !== undefined ? Number(stock[p.id]) : (Number(p.stock) || 0);
+      total += s;
+      if (s === 0) out += 1;
+      else if (s <= 5) low += 1;
+    });
+    var cards = [
+      { label: "Units in stock", value: String(total), sub: "Across " + CATALOGUE.length + " products" },
+      { label: "Low stock (≤5)", value: String(low), sub: low ? "Restock soon" : "Nothing running low" },
+      { label: "Sold out", value: String(out), sub: out ? "Hiding sales opportunities" : "All products available" }
+    ];
+    grid.innerHTML = cards.map(function (c) {
+      return (
+        '<article class="kpi">' +
+          '<p class="kpi-label">' + escapeHtml(c.label) + "</p>" +
+          '<p class="kpi-value' + (c.label === "Sold out" && out ? " accent" : "") + '">' + escapeHtml(c.value) + "</p>" +
+          '<p class="kpi-sub">' + escapeHtml(c.sub) + "</p>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  function stockBadge(s) {
+    if (s === 0) return '<span class="stock-chip stock-out">Sold out</span>';
+    if (s <= 5) return '<span class="stock-chip stock-low">Low · ' + s + " left</span>";
+    return '<span class="stock-chip stock-ok">In stock</span>';
+  }
+
+  function renderProductsTable() {
+    var body = $("#productsTable tbody");
+    if (!body) return;
+    body.innerHTML = CATALOGUE.map(function (p) {
+      var s = DB.getStockFor(p.id);
+      return (
+        "<tr>" +
+          '<td class="customer-cell"><strong>' + escapeHtml(p.name) + "</strong></td>" +
+          '<td class="cell-muted">' + escapeHtml(p.category) + "</td>" +
+          '<td class="cell-money">' + escapeHtml(peso(p.price)) + "</td>" +
+          '<td class="stock-cell">' +
+            '<div class="stock-stepper" data-id="' + escapeHtml(p.id) + '">' +
+              '<button type="button" class="row-btn stock-btn" data-stock-action="dec" aria-label="Decrease stock of ' + escapeHtml(p.name) + '">−</button>' +
+              '<span class="stock-num" aria-live="polite">' + s + "</span>" +
+              '<button type="button" class="row-btn stock-btn" data-stock-action="inc" aria-label="Increase stock of ' + escapeHtml(p.name) + '">+</button>' +
+            "</div>" +
+          "</td>" +
+          "<td>" + stockBadge(s) + "</td>" +
+        "</tr>"
+      );
+    }).join("");
+  }
+
+  function renderPromosTable() {
+    var body = $("#promosTable tbody");
+    if (!body) return;
+    var promos = DB.listPromos();
+    body.innerHTML = promos.map(function (p) {
+      var benefit = p.freeShip
+        ? "Free shipping"
+        : p.type === "percent" ? p.value + "% off" : peso(p.value) + " off";
+      return (
+        "<tr>" +
+          '<td class="cell-id">' + escapeHtml(p.code) + "</td>" +
+          "<td>" + escapeHtml(benefit) + (p.minSubtotal ? '<small class="cell-hint">min. ' + escapeHtml(peso(p.minSubtotal)) + "</small>" : "") + "</td>" +
+          '<td class="cell-muted">' + (p.minSubtotal ? escapeHtml(peso(p.minSubtotal)) : "None") + "</td>" +
+          '<td><span class="status-pill ' + (p.active === false ? "st-cancelled" : "st-delivered") + '">' + (p.active === false ? "Inactive" : "Active") + "</span></td>" +
+        "</tr>"
+      );
+    }).join("");
+  }
+
+  function renderProductsView() {
+    renderStockKPIs();
+    renderProductsTable();
+    renderPromosTable();
+  }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-stock-action]");
+    if (!btn) return;
+    var wrap = btn.closest(".stock-stepper");
+    if (!wrap) return;
+    var id = wrap.dataset.id;
+    var delta = btn.dataset.stockAction === "inc" ? 1 : -1;
+    var next = DB.adjustStock(id, delta);
+    wrap.querySelector(".stock-num").textContent = String(next);
+    var row = btn.closest("tr");
+    if (row) {
+      var badgeCell = row.querySelector("td:last-child");
+      if (badgeCell) badgeCell.innerHTML = stockBadge(next);
+    }
+    renderStockKPIs();
+    toast("Stock updated: " + id + " → " + next);
+  });
 
   /* ============================================================
      FILTER CONTROLS
@@ -505,7 +612,7 @@
 
   $("#exportCsvBtn").addEventListener("click", function () {
     var rows = filteredOrders();
-    var header = ["Order ID", "Date", "Customer", "Email", "Phone", "Address", "Items", "Payment", "Subtotal", "Shipping", "Total", "Status"];
+    var header = ["Order ID", "Date", "Customer", "Email", "Phone", "Address", "Items", "Payment", "Promo", "Subtotal", "Discount", "Shipping", "Total", "Status"];
     var lines = [header.map(csvCell).join(",")];
     rows.forEach(function (o) {
       lines.push([
@@ -517,7 +624,9 @@
         o.customer.address,
         o.items.map(function (i) { return i.name + " x" + i.qty; }).join("; "),
         o.payment,
+        o.promo || "",
         o.subtotal,
+        o.discount || 0,
         o.shipping,
         o.total,
         o.status
@@ -569,6 +678,9 @@
         '<ul class="order-items">' + itemsHtml + "</ul>" +
         '<div class="order-totals">' +
           "<div><span>Subtotal</span><span>" + escapeHtml(peso(order.subtotal)) + "</span></div>" +
+          (order.discount
+            ? '<div class="ot-discount"><span>Discount' + (order.promo ? " (" + escapeHtml(order.promo) + ")" : "") + '</span><span>−' + escapeHtml(peso(order.discount)) + "</span></div>"
+            : "") +
           "<div><span>Shipping</span><span>" + (order.shipping === 0 ? "FREE" : escapeHtml(peso(order.shipping))) + "</span></div>" +
           '<div class="ot-grand"><span>Total</span><span>' + escapeHtml(peso(order.total)) + "</span></div>" +
         "</div>" +
@@ -587,10 +699,25 @@
 
   function fillOrderModal(order) {
     $("#orderModalTitle").textContent = "#" + order.id;
-    $("#orderModalBody").innerHTML = orderBodyHTML(order);
+    $("#orderModalBody").innerHTML = orderBodyHTML(order) +
+      '<div class="order-block">' +
+        "<h3>Receipt</h3>" +
+        '<div class="order-receipt-actions">' +
+          '<button type="button" class="btn btn-primary" id="admViewReceipt">View receipt</button>' +
+          '<button type="button" class="btn btn-dark" id="admDownloadReceipt">Download receipt</button>' +
+        "</div>" +
+      "</div>";
     $("#orderStatusSelect").innerHTML = STATUSES.map(function (s) {
       return '<option value="' + s + '"' + (s === order.status ? " selected" : "") + ">" + s + "</option>";
     }).join("");
+    var viewBtn = $("#admViewReceipt");
+    var dlBtn = $("#admDownloadReceipt");
+    if (viewBtn) viewBtn.addEventListener("click", function () {
+      if (window.BRIMCO_RECEIPT) window.BRIMCO_RECEIPT.open(order);
+    });
+    if (dlBtn) dlBtn.addEventListener("click", function () {
+      if (window.BRIMCO_RECEIPT) window.BRIMCO_RECEIPT.download(order);
+    });
   }
 
   function openOrder(orderId) {

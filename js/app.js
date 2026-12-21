@@ -25,6 +25,16 @@
   function $$(sel, ctx) { return Array.from((ctx || document).querySelectorAll(sel)); }
   function peso(n) { return "₱" + Number(n).toLocaleString("en-PH"); }
   function byId(id) { return PRODUCTS.find(function (p) { return p.id === id; }); }
+  function stockOf(id) {
+    const db = window.BRIMCO_DB;
+    return db && db.getStockFor ? db.getStockFor(id) : 99;
+  }
+  function stockChipHTML(p) {
+    const s = stockOf(p.id);
+    if (s <= 0) return '<span class="stock-chip stock-out">Sold out</span>';
+    if (s <= 5) return '<span class="stock-chip stock-low">Only ' + s + " left</span>";
+    return "";
+  }
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -51,7 +61,8 @@
   /* ---------- State ---------- */
   const state = {
     cart: loadCart(),
-    filters: { category: "All", query: "", sort: "featured" }
+    filters: { category: "All", query: "", sort: "featured" },
+    promo: null
   };
 
   /* ============================================================
@@ -91,18 +102,31 @@
 
   function shippingFee() {
     if (!state.cart.length) return 0;
+    if (state.promo && state.promo.freeShip) return 0;
     return cartSubtotal() >= FREE_SHIP ? 0 : FLAT_SHIP;
   }
 
-  function cartTotal() { return cartSubtotal() + shippingFee(); }
+  function promoDiscount() {
+    return state.promo ? state.promo.discount : 0;
+  }
+
+  function cartTotal() { return Math.max(0, cartSubtotal() - promoDiscount() + shippingFee()); }
+
+  function maxFor(id) {
+    return Math.max(1, Math.min(99, stockOf(id)));
+  }
 
   function addToCart(id, qty, bump) {
     const p = byId(id);
     if (!p) return;
+    if (stockOf(id) <= 0) {
+      showToast(p.name + " is sold out", "error");
+      return;
+    }
     const existing = state.cart.find(function (item) { return item.id === id; });
     const amount = qty || 1;
-    if (existing) existing.qty = Math.min(99, existing.qty + amount);
-    else state.cart.push({ id: id, qty: amount });
+    if (existing) existing.qty = Math.min(maxFor(id), existing.qty + amount);
+    else state.cart.push({ id: id, qty: Math.min(amount, maxFor(id)) });
     saveCart();
     syncCartUI(bump);
   }
@@ -110,7 +134,7 @@
   function setQty(id, qty) {
     const item = state.cart.find(function (i) { return i.id === id; });
     if (!item) return;
-    item.qty = Math.max(1, Math.min(99, qty));
+    item.qty = Math.max(1, Math.min(maxFor(id), qty));
     saveCart();
     syncCartUI();
   }
@@ -132,7 +156,7 @@
           '<div class="qty" role="group" aria-label="Quantity for ' + escapeHtml(p.name) + '">' +
             '<button type="button" data-action="dec" aria-label="Decrease quantity"' + (item.qty <= 1 ? " disabled" : "") + ">−</button>" +
             '<span aria-live="polite">' + item.qty + "</span>" +
-            '<button type="button" data-action="inc" aria-label="Increase quantity"' + (item.qty >= 99 ? " disabled" : "") + ">+</button>" +
+            '<button type="button" data-action="inc" aria-label="Increase quantity"' + (item.qty >= maxFor(id) ? " disabled" : "") + ">+</button>" +
           "</div>" +
         "</div>" +
         '<div class="cart-item-right">' +
@@ -258,8 +282,9 @@
   function productCardHTML(p, index) {
     const b = badgeInfo(p);
     const old = p.oldPrice ? '<span class="price-old">' + peso(p.oldPrice) + "</span>" : "";
+    const soldOut = stockOf(p.id) <= 0;
     return (
-      '<article class="product-card" style="--i:' + index + '">' +
+      '<article class="product-card' + (soldOut ? " is-sold-out" : "") + '" style="--i:' + index + '">' +
         '<div class="cap-stage" style="--bg1:' + p.bg[0] + ";--bg2:" + p.bg[1] + '">' +
           (b ? '<span class="badge ' + b.cls + '">' + b.text + "</span>" : "") +
           '<button type="button" class="stage-btn" data-quick="' + p.id + '" aria-label="Quick view: ' + escapeHtml(p.name) + '">' + capPhoto(p, { className: "product-photo" }) + "</button>" +
@@ -271,8 +296,9 @@
           '<p class="product-rating">' + ICON.star + "<span>" + p.rating.toFixed(1) + '</span><span class="dot-sep" aria-hidden="true">·</span><span class="muted">' + p.reviews + " reviews</span></p>" +
           '<div class="product-foot">' +
             '<div class="price-wrap"><span class="price">' + peso(p.price) + "</span>" + old + "</div>" +
-            '<button type="button" class="add-btn" data-add="' + p.id + '" aria-label="Add ' + escapeHtml(p.name) + ' to bag">' + ICON.bagPlus + "</button>" +
+            '<button type="button" class="add-btn" data-add="' + p.id + '" aria-label="Add ' + escapeHtml(p.name) + ' to bag"' + (soldOut ? " disabled" : "") + ">" + ICON.bagPlus + "</button>" +
           "</div>" +
+          stockChipHTML(p) +
         "</div>" +
       "</article>"
     );
@@ -320,6 +346,13 @@
   function handleAdd(id, btn) {
     const p = byId(id);
     if (!p) return;
+    if (stockOf(id) <= 0) {
+      showToast(p.name + " is sold out", "error");
+      return;
+    }
+    if (stockOf(id) <= 5) {
+      showToast("Hurry — only " + stockOf(id) + " left of " + p.name, "error");
+    }
     addToCart(id, 1, true);
     showToast(p.name + " added to your bag", "success");
     if (btn) {
@@ -497,6 +530,7 @@
         '<h2 id="quickTitle">' + escapeHtml(p.name) + "</h2>" +
         '<p class="quick-rating">' + ICON.star + "<span>" + p.rating.toFixed(1) + '</span><span class="dot-sep" aria-hidden="true">·</span><span class="muted">' + p.reviews + " reviews</span></p>" +
         '<p class="quick-desc">' + escapeHtml(p.desc) + "</p>" +
+        stockChipHTML(p) +
         '<ul class="quick-features">' + p.details.map(function (d) {
           return '<li><span class="tick" aria-hidden="true">' + ICON.check + "</span>" + escapeHtml(d) + "</li>";
         }).join("") + "</ul>" +
@@ -518,6 +552,10 @@
     if (!add) return;
     const p = byId(add.dataset.add);
     if (!p) return;
+    if (stockOf(p.id) <= 0) {
+      showToast(p.name + " is sold out", "error");
+      return;
+    }
     addToCart(p.id, 1, true);
     showToast(p.name + " added to your bag", "success");
     add.classList.add("added");
@@ -561,19 +599,69 @@
 
   function renderCheckoutSummary() {
     const sub = cartSubtotal();
+    const disc = promoDiscount();
     const ship = shippingFee();
-    const total = sub + ship;
+    const total = Math.max(0, sub - disc + ship);
     const count = cartCount();
     const lines = state.cart.map(function (i) {
       const p = byId(i.id);
       return escapeHtml(p.name) + " × " + i.qty;
     }).join(", ");
 
-    $("#checkoutSummary").innerHTML =
+    let html =
       '<p class="os-items">' + lines + "</p>" +
-      '<div class="os-row"><span>Subtotal (' + count + " " + (count === 1 ? "item" : "items") + ")</span><span>" + peso(sub) + "</span></div>" +
-      '<div class="os-row"><span>Shipping</span><span>' + (ship === 0 ? "FREE" : peso(ship)) + "</span></div>" +
+      '<div class="os-row"><span>Subtotal (' + count + " " + (count === 1 ? "item" : "items") + ')</span><span>' + peso(sub) + "</span></div>";
+    if (disc) {
+      html += '<div class="os-row os-discount"><span>Discount (' + escapeHtml(state.promo.code) + ")</span><span>−" + peso(disc) + "</span></div>";
+    }
+    html += '<div class="os-row"><span>Shipping</span><span>' + (ship === 0 ? "FREE" : peso(ship)) + "</span></div>" +
       '<div class="os-row os-total"><span>Total</span><span>' + peso(total) + "</span></div>";
+
+    $("#checkoutSummary").innerHTML = html;
+  }
+
+  /* ---------- Promo codes ---------- */
+  function setPromoMsg(msg, isError) {
+    const el = $("#promoMsg");
+    el.textContent = msg || "";
+    el.classList.toggle("error", !!isError);
+  }
+
+  function renderPromoState() {
+    const applied = $("#promoApplied");
+    if (state.promo) {
+      applied.hidden = false;
+      $("#promoAppliedLabel").textContent = state.promo.code + " — " + state.promo.label;
+      $("#promoInput").value = "";
+      setPromoMsg("");
+    } else {
+      applied.hidden = true;
+    }
+  }
+
+  function applyPromo(code) {
+    const db = window.BRIMCO_DB;
+    if (!db || !db.validatePromo) return;
+    const result = db.validatePromo(code, cartSubtotal());
+    if (!result.ok) {
+      setPromoMsg(result.error, true);
+      return;
+    }
+    state.promo = {
+      code: result.promo.code,
+      label: result.promo.label,
+      discount: result.discount,
+      freeShip: result.freeShip
+    };
+    renderPromoState();
+    renderCheckoutSummary();
+    showToast("Promo " + result.promo.code + " applied!", "success");
+  }
+
+  function removePromo() {
+    state.promo = null;
+    renderPromoState();
+    renderCheckoutSummary();
   }
 
   function setFieldError(input, errEl, msg) {
@@ -632,6 +720,8 @@
       if (!$("#coName").value) $("#coName").value = user.name || "";
       if (!$("#coPhone").value) $("#coPhone").value = user.phone || "";
     }
+    removePromo();
+    setPromoMsg("");
     renderCheckoutSummary();
     closeOverlay(cartLayer);
     openOverlay(checkoutModal, $("#coName"));
@@ -679,18 +769,18 @@
     const address = $("#coAddress").value.trim();
     const paymentInput = checkoutForm.querySelector('input[name="payment"]:checked');
     const payment = paymentInput ? paymentInput.value : "Cash on Delivery";
-    const total = cartTotal();
     const count = cartCount();
-    let orderNo = "BR-" + Math.floor(100000 + Math.random() * 900000);
-    let orderSaved = false;
 
     const db = window.BRIMCO_DB;
     const api = accountApi();
     const user = api ? api.getUser() : null;
+
+    let order = null;
     if (db) {
-      const order = db.createOrder({
+      order = db.createOrder({
         customer: { name: name, phone: phone, address: address, email: user ? user.email : "" },
         payment: payment,
+        promoCode: state.promo ? state.promo.code : "",
         items: state.cart.map(function (item) {
           const p = byId(item.id);
           return {
@@ -703,15 +793,27 @@
           };
         })
       });
-      if (order) {
-        orderNo = order.id;
-        orderSaved = true;
-        if (user && db.getUserById) {
-          showToast("Order #" + orderNo + " saved to your account", "success");
-        }
+      if (order && order.error) {
+        showToast(order.message, "error");
+        setPromoMsg(order.message, true);
+        state.cart = state.cart.filter(function (item) { return stockOf(item.id) > 0; });
+        state.cart.forEach(function (item) { item.qty = Math.min(item.qty, stockOf(item.id)); });
+        saveCart();
+        syncCartUI();
+        closeCheckout();
+        openCart();
+        return;
+      }
+      if (order && user) {
+        showToast("Order #" + order.id + " saved to your account", "success");
       }
     }
-    void orderSaved;
+
+    /* Fall back to client-side totals only if the DB layer is missing. */
+    const total = order ? order.total : cartTotal();
+    const orderNo = order ? order.id : "BR-" + Math.floor(100000 + Math.random() * 900000);
+    const shipping = order ? order.shipping : shippingFee();
+    const discount = order ? order.discount : promoDiscount();
 
     const paymentHtml = payment === "Cash on Delivery"
       ? "Prepare <strong>" + peso(total) + "</strong> for Cash on Delivery."
@@ -719,18 +821,67 @@
 
     $("#successTitle").textContent = "Salamat, " + firstName + "!";
     $("#successText").innerHTML =
-      'Your order <strong>#' + orderNo + "</strong> — " + count + " " + (count === 1 ? "cap" : "caps") + ", total <strong>" + peso(total) + "</strong> — has been placed. " +
-      paymentHtml + " Delivering to: " + escapeHtml(address) + ".";
+      'Your order <strong>#' + orderNo + "</strong> — " + count + " " + (count === 1 ? "cap" : "caps") +
+      (discount ? ' with <strong>' + peso(discount) + " off</strong>" : "") +
+      ", total <strong>" + peso(total) + "</strong>" + (shipping === 0 ? " (free shipping!)" : "") +
+      " — has been placed. " + paymentHtml + " Delivering to: " + escapeHtml(address) + ".";
+
+    lastOrder = order || {
+      id: orderNo,
+      customer: { name: name, email: user ? user.email : "", phone: phone, address: address },
+      payment: payment,
+      items: state.cart.map(function (item) {
+        const p = byId(item.id);
+        return { name: p ? p.name : item.id, category: p ? p.category : "", price: p ? p.price : 0, qty: item.qty };
+      }),
+      subtotal: cartSubtotal(),
+      discount: discount,
+      promo: state.promo ? state.promo.code : "",
+      shipping: shipping,
+      total: total,
+      status: "Pending",
+      createdAt: new Date().toISOString()
+    };
 
     state.cart = [];
+    removePromo();
     saveCart();
     syncCartUI();
 
     $(".modal-panel", checkoutModal).setAttribute("aria-labelledby", "successTitle");
     $("#checkoutView").hidden = true;
     $("#successView").hidden = false;
-    $("#successCloseBtn").focus();
+    $("#successViewReceipt").focus();
   });
+
+  /* ---------- Receipt buttons (checkout success) ---------- */
+  let lastOrder = null;
+  $("#successViewReceipt").addEventListener("click", function () {
+    if (lastOrder && window.BRIMCO_RECEIPT) window.BRIMCO_RECEIPT.open(lastOrder);
+  });
+  $("#successDownloadReceipt").addEventListener("click", function () {
+    if (lastOrder && window.BRIMCO_RECEIPT) window.BRIMCO_RECEIPT.download(lastOrder);
+  });
+
+  /* ---------- Promo UI wiring ---------- */
+  $("#promoApplyBtn").addEventListener("click", function () {
+    const code = $("#promoInput").value.trim();
+    if (!code) {
+      setPromoMsg("Enter a promo code first.", true);
+      return;
+    }
+    applyPromo(code);
+  });
+  $("#promoInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      $("#promoApplyBtn").click();
+    }
+  });
+  $("#promoInput").addEventListener("input", function () {
+    setPromoMsg("");
+  });
+  $("#promoRemoveBtn").addEventListener("click", removePromo);
 
   /* ============================================================
      TOASTS

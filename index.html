@@ -461,6 +461,17 @@
               <label class="pay-option"><input type="radio" name="payment" value="Maya" /><span>Maya</span></label>
             </div>
           </fieldset>
+          <div class="promo-box" id="promoBox">
+            <div class="promo-row">
+              <input type="text" id="promoInput" placeholder="Promo code (try BRIMCO10)" autocomplete="off" />
+              <button type="button" class="btn btn-dark promo-apply" id="promoApplyBtn">Apply</button>
+            </div>
+            <div class="promo-applied" id="promoApplied" hidden>
+              <span id="promoAppliedLabel"></span>
+              <button type="button" class="promo-remove" id="promoRemoveBtn" aria-label="Remove promo code">×</button>
+            </div>
+            <p class="promo-msg" id="promoMsg" aria-live="polite"></p>
+          </div>
           <button type="submit" class="btn btn-primary btn-block" id="placeOrderBtn">Place order</button>
           <p class="demo-note">This is a demo storefront — no real payment will be processed.</p>
         </form>
@@ -472,6 +483,10 @@
         </span>
         <h2 id="successTitle">Salamat!</h2>
         <p id="successText"></p>
+        <div class="receipt-actions" id="successReceiptActions">
+          <button type="button" class="btn btn-primary" id="successViewReceipt">View receipt</button>
+          <button type="button" class="btn btn-dark" id="successDownloadReceipt">Download receipt</button>
+        </div>
         <button type="button" class="btn btn-dark" id="successCloseBtn">Continue shopping</button>
       </div>
     </div>
@@ -510,7 +525,30 @@
             <input type="password" id="siPass" name="password" autocomplete="current-password" placeholder="Your password" required />
           </div>
           <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+          <button type="button" class="link-btn" id="forgotLink">Forgot password?</button>
           <p class="auth-hint">Demo customer: <strong>demo@brimco.ph</strong> / <strong>demo123</strong></p>
+        </form>
+
+        <form class="auth-form" id="resetForm" novalidate hidden>
+          <p class="reset-note">Enter your email and we'll generate a 6-digit reset code. In this demo the code is shown on screen instead of being emailed.</p>
+          <div class="field">
+            <label for="rsEmail">Email address</label>
+            <input type="email" id="rsEmail" name="email" autocomplete="email" placeholder="you@email.com" required />
+          </div>
+          <button type="button" class="btn btn-dark btn-block" id="resetRequestBtn">Get reset code</button>
+          <div id="resetCodePanel" hidden>
+            <div class="reset-code-note" id="resetCodeNote"></div>
+            <div class="field">
+              <label for="rsCode">6-digit code</label>
+              <input type="text" id="rsCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
+            </div>
+            <div class="field">
+              <label for="rsPass">New password</label>
+              <input type="password" id="rsPass" name="password" autocomplete="new-password" placeholder="At least 6 characters" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Set new password</button>
+          </div>
+          <button type="button" class="link-btn" id="resetBackLink">Back to sign in</button>
         </form>
 
         <form class="auth-form" id="signupForm" novalidate hidden>
@@ -560,6 +598,22 @@
         </div>
         <ul class="acct-orders" id="accountOrders"></ul>
 
+        <details class="change-pass" id="changePassBox">
+          <summary>Change password</summary>
+          <form id="changePassForm" novalidate>
+            <div class="field">
+              <label for="cpCurrent">Current password</label>
+              <input type="password" id="cpCurrent" autocomplete="current-password" placeholder="Your current password" required />
+            </div>
+            <div class="field">
+              <label for="cpNew">New password</label>
+              <input type="password" id="cpNew" autocomplete="new-password" placeholder="At least 6 characters" required />
+            </div>
+            <p class="account-msg" id="changePassMsg" role="status" aria-live="polite" hidden></p>
+            <button type="submit" class="btn btn-primary btn-block">Update password</button>
+          </form>
+        </details>
+
         <div class="account-actions">
           <a class="btn btn-dark" id="accountAdminLink" href="admin.html" hidden>Admin dashboard</a>
           <button type="button" class="btn btn-primary" id="accountSignOut">Sign out</button>
@@ -574,6 +628,7 @@
   <script src="js/motion.js"></script>
   <script src="js/products.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/receipt.js"></script>
   <script src="js/account.js"></script>
   <script src="js/app.js"></script>
 </body>

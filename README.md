@@ -11,11 +11,16 @@ A premium cap shop website with a built-in storefront — 12+ styles (dad hats, 
 ## Features
 
 - 👤 **Customer accounts** — create an account / sign in from the header, checkout requires sign-in, and every order is saved to your account
+- 🔑 **Password reset & change** — "Forgot password?" sends a demo 6-digit reset code (10-min expiry), and signed-in users can change their password from the account panel
+- 📦 **Stock management** — every product has a live stock level: storefront shows "Only X left" / "Sold out" badges, cart quantity is capped by stock, checkout decrements inventory, cancelled orders restore it, and the admin **Products & stock** view edits levels with ± steppers plus low-stock/sold-out KPIs
+- 🏷️ **Promo codes** — apply codes at checkout (`BRIMCO10` 10% off, `CAP50` ₱50 off min ₱500, `FREESHIP` free shipping min ₱800); discounts are revalidated server-side (store) when the order is placed and shown to admin
+- 🧾 **Order receipts** — branded printable HTML receipt you can view or download from checkout success, **My orders**, and the admin order modal
 - 🧾 **My orders** — customers see their order history with live status (Pending → Confirmed → Shipped → Delivered)
 - 🛠️ **Admin dashboard** (`admin.html`) — separate staff login with role-based access
   - Sales monitoring: total revenue, order count, average order value, customers, "needs action" queue
   - 7-day sales chart and payment mix (COD / GCash / Maya)
-  - Sales records: searchable & filterable orders table, order detail view, status updates, CSV export
+  - Sales records: searchable & filterable orders table, order detail view, status updates, CSV export (now with promo/discount columns)
+  - Products & stock view: stock steppers per product, low-stock and sold-out tracking, active promo codes
   - Customers list with orders count and total spent
 - 🛍️ Product grid with prices, ratings, reviews, and SALE / NEW badges
 - 🧺 Shopping bag with live item count and checkout overlay
@@ -67,8 +72,9 @@ npx serve .
 ├── assets/caps/        # Product images
 ├── css/                # Styles (base, layout, shop, overlays, motion, responsive, account, admin)
 ├── js/                 # app.js (shop), products.js, motion.js,
-│                       # store.js (accounts + orders data layer),
-│                       # account.js (customer auth), admin.js (dashboard)
+│                       # store.js (accounts + orders + stock + promos data layer),
+│                       # receipt.js (order receipts), account.js (customer auth),
+│                       # admin.js (dashboard)
 ├── promo/              # Promo videos + HTML promo pages
 └── images/             # Screenshots used in this README
 ```

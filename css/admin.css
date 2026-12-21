@@ -1043,3 +1043,88 @@
     border-radius: 20px;
   }
 }
+
+/* ============================================================
+   PRODUCTS & STOCK VIEW — steppers, stock chips, promo hints,
+   receipt actions
+   ============================================================ */
+
+.stock-cell {
+  white-space: nowrap;
+}
+
+.stock-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stock-btn {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.stock-num {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.stock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.stock-chip.stock-low {
+  background: #fdf0d6;
+  color: #8a5a08;
+}
+
+.stock-chip.stock-out {
+  background: #f5e3e1;
+  color: #8c2a1a;
+}
+
+.stock-chip.stock-ok {
+  background: #e2f1e8;
+  color: var(--green);
+}
+
+.adm-table .cell-hint {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.order-totals .ot-discount {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.order-receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.order-receipt-actions .btn {
+  min-height: 42px;
+}

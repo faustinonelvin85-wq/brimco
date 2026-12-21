@@ -175,9 +175,16 @@
             "<span>" + formatDate(order.createdAt) + " · " + escapeHtml(order.payment) + "</span>" +
             "<strong>" + peso(order.total) + "</strong>" +
           "</div>" +
+          '<button type="button" class="link-btn acct-receipt-btn" data-receipt="' + escapeHtml(order.id) + '">View receipt</button>' +
         "</li>"
       );
     }).join("");
+  }
+
+  function findOrder(orderId) {
+    var user = DB.currentUser();
+    if (!user) return null;
+    return DB.getOrdersForUser(user.id).filter(function (o) { return o.id === orderId; })[0] || null;
   }
 
   /* ---------- header sync ---------- */
@@ -211,6 +218,11 @@
     }
     var tabBtn = e.target.closest("[data-auth-tab]");
     if (tabBtn) setTab(tabBtn.dataset.authTab);
+    var receiptBtn = e.target.closest("[data-receipt]");
+    if (receiptBtn && window.BRIMCO_RECEIPT) {
+      var order = findOrder(receiptBtn.dataset.receipt);
+      if (order) window.BRIMCO_RECEIPT.open(order);
+    }
   });
 
   document.addEventListener("keydown", function (e) {
@@ -259,6 +271,89 @@
       showAuthView();
       setMessage("You have been signed out. See you again soon!", "info");
       document.dispatchEvent(new CustomEvent("brimco:logout"));
+    });
+  }
+
+  /* ---------- forgot / reset password ---------- */
+  var resetForm = $("#resetForm");
+  var resetCodePanel = $("#resetCodePanel");
+  var resetCodeNote = $("#resetCodeNote");
+  var forgotLink = $("#forgotLink");
+  var resetBackLink = $("#resetBackLink");
+  var resetRequestBtn = $("#resetRequestBtn");
+  var resetPendingEmail = "";
+
+  function showResetPanel(show) {
+    signinForm.hidden = show;
+    resetForm.hidden = !show;
+    if (show) {
+      resetCodePanel.hidden = true;
+      resetRequestBtn.hidden = false;
+      resetCodeNote.textContent = "";
+      resetPendingEmail = "";
+    }
+    clearMessage();
+  }
+
+  if (forgotLink) {
+    forgotLink.addEventListener("click", function () {
+      showResetPanel(true);
+      $("#rsEmail").focus();
+    });
+  }
+  if (resetBackLink) {
+    resetBackLink.addEventListener("click", function () {
+      showResetPanel(false);
+      resetForm.reset();
+      $("#siEmail").focus();
+    });
+  }
+  if (resetRequestBtn) {
+    resetRequestBtn.addEventListener("click", function () {
+      var email = $("#rsEmail").value;
+      if (!DB.isEmail(email)) return setMessage("Please enter a valid email address.", "error");
+      var res = DB.requestPasswordReset(email);
+      if (!res.ok) return setMessage(res.error, "error");
+      resetPendingEmail = String(email).trim().toLowerCase();
+      resetCodePanel.hidden = false;
+      resetRequestBtn.hidden = true;
+      resetCodeNote.textContent = "Demo reset code: " + res.code + " (valid for 10 minutes)";
+      setMessage("Reset code generated. Enter it below with your new password.", "info");
+    });
+  }
+  if (resetForm) {
+    resetForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = $("#rsCode").value.trim();
+      var pass = $("#rsPass").value;
+      if (!resetPendingEmail) return setMessage("Request a reset code first.", "error");
+      var res = DB.resetPassword(resetPendingEmail, code, pass);
+      if (!res.ok) return setMessage(res.error, "error");
+      resetForm.reset();
+      showResetPanel(false);
+      setMessage(res.message, "info");
+      $("#siEmail").value = resetPendingEmail;
+      $("#siPass").focus();
+    });
+  }
+
+  /* ---------- change password (signed in) ---------- */
+  var changePassForm = $("#changePassForm");
+  var changePassMsg = $("#changePassMsg");
+  if (changePassForm) {
+    changePassForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var current = $("#cpCurrent").value;
+      var next = $("#cpNew").value;
+      var res = DB.changePassword(current, next);
+      if (!changePassMsg.hidden) changePassMsg.hidden = true;
+      changePassMsg.textContent = res.message || res.error;
+      changePassMsg.className = "account-msg " + (res.ok ? "info" : "error");
+      changePassMsg.hidden = false;
+      if (res.ok) {
+        changePassForm.reset();
+        setTimeout(function () { changePassMsg.hidden = true; }, 4000);
+      }
     });
   }
 

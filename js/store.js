@@ -19,6 +19,9 @@
     users: "brimco.users.v1",
     session: "brimco.session.v1",
     orders: "brimco.orders.v1",
+    promos: "brimco.promos.v1",
+    stock: "brimco.stock.v1",
+    resets: "brimco.resets.v1",
     seed: "brimco.seed.v1"
   };
 
@@ -180,6 +183,68 @@
   }
 
   /* ============================================================
+     PASSWORDS — reset (simulated) + change
+     ============================================================ */
+  function requestPasswordReset(email) {
+    var target = normaliseEmail(email);
+    if (!isEmail(target)) return { ok: false, error: "Please enter a valid email address." };
+    var user = findUserByEmail(target);
+    if (!user) return { ok: false, error: "No account found for that email." };
+
+    var code = String(Math.floor(100000 + Math.random() * 900000));
+    var resets = read(KEY.resets, {});
+    resets[target] = {
+      code: code,
+      expiresAt: Date.now() + 10 * 60 * 1000
+    };
+    write(KEY.resets, resets);
+
+    /* Static hosting has no mail backend, so the demo returns the
+       code inline instead of emailing it. */
+    return { ok: true, code: code, message: "Reset code generated. In this demo it is shown here instead of being emailed." };
+  }
+
+  function resetPassword(email, code, newPass) {
+    var target = normaliseEmail(email);
+    var resets = read(KEY.resets, {});
+    var entry = resets[target];
+
+    if (!entry) return { ok: false, error: "No reset request found. Request a code first." };
+    if (Date.now() > entry.expiresAt) {
+      delete resets[target];
+      write(KEY.resets, resets);
+      return { ok: false, error: "That code has expired. Request a new one." };
+    }
+    if (String(code).trim() !== entry.code) return { ok: false, error: "Incorrect reset code." };
+    if (String(newPass || "").length < 6) return { ok: false, error: "Password must be at least 6 characters." };
+
+    var users = getUsers();
+    var user = users.filter(function (u) { return normaliseEmail(u.email) === target; })[0];
+    if (!user) return { ok: false, error: "No account found for that email." };
+
+    user.pass = hashPassword(newPass);
+    saveUsers(users);
+    delete resets[target];
+    write(KEY.resets, resets);
+    return { ok: true, message: "Password updated. You can sign in now." };
+  }
+
+  function changePassword(currentPass, newPass) {
+    var user = currentUser();
+    if (!user) return { ok: false, error: "Please sign in first." };
+    var users = getUsers();
+    var stored = users.filter(function (u) { return u.id === user.id; })[0];
+    if (!stored) return { ok: false, error: "Account not found." };
+    if (stored.pass !== hashPassword(currentPass)) return { ok: false, error: "Current password is incorrect." };
+    if (String(newPass || "").length < 6) return { ok: false, error: "New password must be at least 6 characters." };
+    if (stored.pass === hashPassword(newPass)) return { ok: false, error: "New password must be different from the current one." };
+
+    stored.pass = hashPassword(newPass);
+    saveUsers(users);
+    return { ok: true, message: "Password changed successfully." };
+  }
+
+  /* ============================================================
      ORDERS
      ============================================================ */
   function getOrders() {
@@ -226,12 +291,37 @@
 
     if (!items.length) return null;
 
+    /* Double-check stock right before creating the order. */
+    for (var i = 0; i < items.length; i += 1) {
+      var available = getStockFor(items[i].id);
+      if (available < items[i].qty) {
+        return {
+          error: true,
+          message: "Sorry, only " + available + " left of " + items[i].name + ". Please update your cart."
+        };
+      }
+    }
+
     var subtotal = items.reduce(function (sum, item) { return sum + item.price * item.qty; }, 0);
-    var shipping = shippingFor(subtotal);
     var user = currentUser();
     var customer = payload.customer || {};
     var now = nowISO();
     var list = getOrders();
+
+    /* Promo is revalidated here so the stored totals always match. */
+    var discount = 0;
+    var freeShip = false;
+    var promoCode = "";
+    if (payload.promoCode) {
+      var check = validatePromo(payload.promoCode, subtotal);
+      if (check.ok) {
+        discount = check.discount;
+        freeShip = check.freeShip;
+        promoCode = check.promo.code;
+      }
+    }
+
+    var shipping = freeShip ? 0 : shippingFor(subtotal);
 
     var order = {
       id: makeOrderId(list),
@@ -245,12 +335,19 @@
       payment: String(payload.payment || "Cash on Delivery"),
       items: items,
       subtotal: subtotal,
+      discount: discount,
+      promo: promoCode,
       shipping: shipping,
-      total: subtotal + shipping,
+      total: subtotal - discount + shipping,
       status: STATUSES.indexOf(payload.status) !== -1 ? payload.status : "Pending",
       createdAt: now,
       updatedAt: now
     };
+
+    /* Take the purchased units off the shelf. */
+    items.forEach(function (item) {
+      adjustStock(item.id, -item.qty);
+    });
 
     list.push(order);
     saveOrders(list);
@@ -267,10 +364,139 @@
     var list = getOrders();
     var order = list.filter(function (o) { return o.id === orderId; })[0];
     if (!order) return false;
+
+    var wasCancelled = order.status === "Cancelled";
     order.status = status;
     order.updatedAt = nowISO();
+
+    /* Stock returns to the shelf once when an order is cancelled,
+       and is taken back out if the cancellation is undone. */
+    if (status === "Cancelled" && !wasCancelled && !order.stockRestored) {
+      (order.items || []).forEach(function (item) {
+        adjustStock(item.id, item.qty);
+      });
+      order.stockRestored = true;
+    } else if (status !== "Cancelled" && wasCancelled && order.stockRestored) {
+      (order.items || []).forEach(function (item) {
+        adjustStock(item.id, -item.qty);
+      });
+      order.stockRestored = false;
+    }
+
     saveOrders(list);
     return true;
+  }
+
+  /* ============================================================
+     PROMO CODES
+     ============================================================ */
+  function defaultPromos() {
+    return [
+      {
+        code: "BRIMCO10",
+        label: "10% off your order",
+        type: "percent",
+        value: 10,
+        minSubtotal: 0,
+        freeShip: false,
+        active: true
+      },
+      {
+        code: "CAP50",
+        label: "₱50 off orders over ₱500",
+        type: "flat",
+        value: 50,
+        minSubtotal: 500,
+        freeShip: false,
+        active: true
+      },
+      {
+        code: "FREESHIP",
+        label: "Free shipping on orders over ₱800",
+        type: "shipping",
+        value: 0,
+        minSubtotal: 800,
+        freeShip: true,
+        active: true
+      }
+    ];
+  }
+
+  function listPromos() {
+    var promos = read(KEY.promos, null);
+    if (!Array.isArray(promos) || !promos.length) {
+      promos = defaultPromos();
+      write(KEY.promos, promos);
+    }
+    return promos;
+  }
+
+  function findPromo(code) {
+    var target = String(code || "").trim().toUpperCase();
+    if (!target) return null;
+    return listPromos().filter(function (p) {
+      return p.code === target && p.active !== false;
+    })[0] || null;
+  }
+
+  /* Returns { ok, promo, discount, freeShip } or { ok:false, error } */
+  function validatePromo(code, subtotal) {
+    var promo = findPromo(code);
+    if (!promo) return { ok: false, error: "That promo code is not valid." };
+
+    var sub = Math.max(0, Number(subtotal) || 0);
+    if (sub < promo.minSubtotal) {
+      return { ok: false, error: "Spend at least " + peso(promo.minSubtotal) + " to use " + promo.code + "." };
+    }
+
+    var discount = 0;
+    if (promo.type === "percent") discount = Math.round(sub * promo.value) / 100;
+    else if (promo.type === "flat") discount = Math.min(promo.value, sub);
+
+    return {
+      ok: true,
+      promo: promo,
+      discount: discount,
+      freeShip: !!promo.freeShip
+    };
+  }
+
+  /* ============================================================
+     STOCK
+     ============================================================ */
+  function seedStock() {
+    var map = read(KEY.stock, null);
+    if (map && typeof map === "object") return map;
+    map = {};
+    CATALOGUE.forEach(function (p) {
+      map[p.id] = Math.max(0, Number(p.stock) || 0);
+    });
+    write(KEY.stock, map);
+    return map;
+  }
+
+  function getStock() {
+    return seedStock();
+  }
+
+  function getStockFor(productId) {
+    var map = getStock();
+    var product = CATALOGUE.filter(function (p) { return p.id === productId; })[0];
+    if (map[productId] === undefined) {
+      return product ? Math.max(0, Number(product.stock) || 0) : 0;
+    }
+    return Math.max(0, Number(map[productId]) || 0);
+  }
+
+  function setStock(productId, qty) {
+    var map = getStock();
+    map[productId] = Math.max(0, parseInt(qty, 10) || 0);
+    write(KEY.stock, map);
+    return map[productId];
+  }
+
+  function adjustStock(productId, delta) {
+    return setStock(productId, getStockFor(productId) + (Number(delta) || 0));
   }
 
   /* ============================================================
@@ -390,6 +616,9 @@
   function resetDemo() {
     try {
       localStorage.removeItem(KEY.orders);
+      localStorage.removeItem(KEY.promos);
+      localStorage.removeItem(KEY.stock);
+      localStorage.removeItem(KEY.resets);
       localStorage.removeItem(KEY.seed);
     } catch (err) { /* ignore */ }
     seedDemoData();
@@ -412,11 +641,22 @@
     signup: signup,
     login: login,
     logout: logout,
+    changePassword: changePassword,
+    requestPasswordReset: requestPasswordReset,
+    resetPassword: resetPassword,
 
     getOrders: getOrders,
     getOrdersForUser: getOrdersForUser,
     createOrder: createOrder,
     updateOrderStatus: updateOrderStatus,
+
+    listPromos: listPromos,
+    validatePromo: validatePromo,
+
+    getStock: getStock,
+    getStockFor: getStockFor,
+    setStock: setStock,
+    adjustStock: adjustStock,
 
     seedDemoData: seedDemoData,
     resetDemo: resetDemo

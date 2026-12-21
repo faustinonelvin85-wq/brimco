@@ -384,3 +384,238 @@
     padding: 22px;
   }
 }
+
+/* ============================================================
+   STOREFRONT FEATURE STYLES — stock chips, promo box,
+   forgot/reset password, change password, receipt buttons
+   ============================================================ */
+
+/* ---------- Stock chips ---------- */
+.stock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.stock-chip.stock-low {
+  background: #fdf0d6;
+  color: #8a5a08;
+}
+
+.stock-chip.stock-out {
+  background: #f5e3e1;
+  color: #8c2a1a;
+}
+
+.stock-chip.stock-ok {
+  background: #e2f1e8;
+  color: var(--green);
+}
+
+.product-card.is-sold-out .product-photo {
+  filter: grayscale(0.55);
+  opacity: 0.62;
+}
+
+.product-card.is-sold-out .add-btn {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* ---------- Promo box (checkout) ---------- */
+.promo-box {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.promo-row {
+  display: flex;
+  gap: 8px;
+}
+
+.promo-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  font-size: 0.86rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.promo-row input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.promo-apply {
+  padding: 8px 16px;
+  font-size: 0.8rem;
+}
+
+.promo-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.promo-remove {
+  border: none;
+  background: none;
+  color: var(--accent-dark);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.promo-remove:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.promo-msg {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  min-height: 1em;
+}
+
+.promo-msg.error {
+  color: #8c2a1a;
+  font-weight: 600;
+}
+
+.os-discount {
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* ---------- Receipt buttons (checkout success) ---------- */
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.receipt-actions .btn {
+  min-height: 44px;
+}
+
+/* ---------- Forgot / reset password ---------- */
+.link-btn {
+  border: none;
+  background: none;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  align-self: center;
+}
+
+.link-btn:hover {
+  color: var(--ink);
+}
+
+#signinForm .link-btn {
+  align-self: flex-end;
+  margin-top: -4px;
+}
+
+.auth-form {
+  flex-direction: column;
+}
+
+.reset-note {
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.reset-code-note {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--gold, #d9a441);
+  border-radius: 10px;
+  background: #fdf6e6;
+  color: #7a5c17;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Change password (signed-in view) ---------- */
+.change-pass {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.change-pass summary {
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.change-pass summary::after {
+  content: "+";
+  font-size: 1.1rem;
+  color: var(--ink-3);
+}
+
+.change-pass[open] summary::after {
+  content: "−";
+}
+
+.change-pass form {
+  padding: 0 14px 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.change-pass .account-msg {
+  margin: 0;
+}
+
+/* ---------- Per-order receipt button (My orders) ---------- */
+.acct-receipt-btn {
+  margin-top: 6px;
+  font-size: 0.76rem;
+}
