@@ -1,0 +1,386 @@
+/* ============================================================
+   BRIMCO. — account.css
+   Header account button + sign in / sign up modal +
+   customer order history.
+   ============================================================ */
+
+/* ---------- Header account button ---------- */
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 15px 8px 13px;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.account-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+  background: var(--white);
+}
+
+.account-btn.is-user {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.account-btn svg {
+  flex: none;
+}
+
+.account-label {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Account modal ---------- */
+.account-panel {
+  width: min(520px, 100%);
+  padding: 30px;
+}
+
+.account-panel .modal-head {
+  margin-bottom: 14px;
+}
+
+.account-panel .modal-head h2 {
+  font-size: 2rem;
+}
+
+.account-msg {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border: 1px solid rgba(226, 85, 44, 0.25);
+}
+
+.account-msg.error {
+  background: #fbe7e4;
+  color: #8c2a1a;
+  border-color: rgba(140, 42, 26, 0.25);
+}
+
+.account-msg.info,
+.account-msg.success {
+  background: #e6f1ea;
+  color: var(--green);
+  border-color: rgba(47, 122, 85, 0.25);
+}
+
+.account-msg[hidden] {
+  display: none;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 20px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.auth-tab {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-tab.active {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-form[hidden] {
+  display: none;
+}
+
+.auth-form .field {
+  display: grid;
+  gap: 6px;
+}
+
+.auth-form .field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.auth-form .field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-form .field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(226, 85, 44, 0.16);
+}
+
+.auth-form .btn {
+  margin-top: 4px;
+  min-height: 48px;
+  justify-content: center;
+}
+
+.auth-hint {
+  margin: 14px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.auth-hint strong {
+  color: var(--ink-2);
+}
+
+/* ---------- Signed-in view ---------- */
+.account-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.account-avatar {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--white);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.account-id-text strong {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.account-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--paper-3);
+  color: var(--ink-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.role-chip.role-admin {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.account-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.account-section-head h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.account-section-head p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+
+.acct-orders {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.acct-order {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+}
+
+.acct-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.acct-order-items {
+  margin: 6px 0 8px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.acct-order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+
+.acct-order-foot strong {
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.acct-order-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 26px 18px;
+  text-align: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.account-actions .btn {
+  flex: 1;
+  min-height: 46px;
+  justify-content: center;
+}
+
+.account-actions .btn[hidden] {
+  display: none;
+}
+
+/* ---------- Status pills (shared with admin) ---------- */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.status-pill.st-pending {
+  background: #fdf0d6;
+  color: #8a5a08;
+}
+
+.status-pill.st-confirmed {
+  background: #e3edf8;
+  color: #1f4f82;
+}
+
+.status-pill.st-shipped {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.status-pill.st-delivered {
+  background: #e2f1e8;
+  color: var(--green);
+}
+
+.status-pill.st-cancelled {
+  background: #f5e3e1;
+  color: #8c2a1a;
+}
+
+@media (max-width: 640px) {
+  .account-label {
+    display: none;
+  }
+
+  .account-btn {
+    padding: 8px 10px;
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .account-btn.is-user .account-label {
+    display: inline;
+    max-width: 76px;
+  }
+
+  .account-panel {
+    padding: 22px;
+  }
+}

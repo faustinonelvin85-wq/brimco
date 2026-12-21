@@ -534,6 +534,30 @@
   /* ---------- Checkout ---------- */
   const checkoutForm = $("#checkoutForm");
   let checkoutCloseTimer = null;
+  let pendingCheckout = false;
+
+  function accountApi() { return window.BRIMCO_ACCOUNT || null; }
+
+  function openAccountGate(message) {
+    const api = accountApi();
+    if (!api) return;
+    api.open({ mode: "signin", message: message });
+  }
+
+  document.addEventListener("brimco:login", function (e) {
+    const user = e.detail && e.detail.user;
+    if (user) showToast("Welcome, " + String(user.name || "friend").split(/\s+/)[0] + "!", "success");
+    if (pendingCheckout && state.cart.length) {
+      pendingCheckout = false;
+      if (api) api.close();
+      setTimeout(function () { openCheckout(); }, 80);
+    }
+  });
+
+  document.addEventListener("brimco:logout", function () {
+    pendingCheckout = false;
+    showToast("Signed out. Your bag is saved on this device.");
+  });
 
   function renderCheckoutSummary() {
     const sub = cartSubtotal();
@@ -602,6 +626,12 @@
     clearTimeout(checkoutCloseTimer);
     resetCheckoutView();
     checkoutForm.reset();
+    const api = accountApi();
+    const user = api ? api.getUser() : null;
+    if (user) {
+      if (!$("#coName").value) $("#coName").value = user.name || "";
+      if (!$("#coPhone").value) $("#coPhone").value = user.phone || "";
+    }
     renderCheckoutSummary();
     closeOverlay(cartLayer);
     openOverlay(checkoutModal, $("#coName"));
@@ -615,7 +645,16 @@
     }, 340);
   }
 
-  $("#checkoutBtn").addEventListener("click", openCheckout);
+  $("#checkoutBtn").addEventListener("click", function () {
+    const api = accountApi();
+    if (api && !api.getUser()) {
+      pendingCheckout = true;
+      closeCart();
+      openAccountGate("Sign in to complete your checkout — your bag stays saved.");
+      return;
+    }
+    openCheckout();
+  });
   $("#successCloseBtn").addEventListener("click", closeCheckout);
 
   checkoutModal.addEventListener("click", function (e) {
@@ -642,7 +681,37 @@
     const payment = paymentInput ? paymentInput.value : "Cash on Delivery";
     const total = cartTotal();
     const count = cartCount();
-    const orderNo = "BR-" + Math.floor(100000 + Math.random() * 900000);
+    let orderNo = "BR-" + Math.floor(100000 + Math.random() * 900000);
+    let orderSaved = false;
+
+    const db = window.BRIMCO_DB;
+    const api = accountApi();
+    const user = api ? api.getUser() : null;
+    if (db) {
+      const order = db.createOrder({
+        customer: { name: name, phone: phone, address: address, email: user ? user.email : "" },
+        payment: payment,
+        items: state.cart.map(function (item) {
+          const p = byId(item.id);
+          return {
+            id: item.id,
+            name: p ? p.name : item.id,
+            category: p ? p.category : "",
+            price: p ? p.price : 0,
+            image: p ? p.image : "",
+            qty: item.qty
+          };
+        })
+      });
+      if (order) {
+        orderNo = order.id;
+        orderSaved = true;
+        if (user && db.getUserById) {
+          showToast("Order #" + orderNo + " saved to your account", "success");
+        }
+      }
+    }
+    void orderSaved;
 
     const paymentHtml = payment === "Cash on Delivery"
       ? "Prepare <strong>" + peso(total) + "</strong> for Cash on Delivery."
