@@ -317,8 +317,23 @@
       resetPendingEmail = String(email).trim().toLowerCase();
       resetCodePanel.hidden = false;
       resetRequestBtn.hidden = true;
-      resetCodeNote.textContent = "Demo reset code: " + res.code + " (valid for 10 minutes)";
-      setMessage("Reset code generated. Enter it below with your new password.", "info");
+
+      /* Prefer emailing the code; fall back to showing it on screen. */
+      if (window.BRIMCO_EMAIL && window.BRIMCO_EMAIL.isConfigured()) {
+        setMessage("Sending your reset code to " + email + "…", "info");
+        window.BRIMCO_EMAIL.sendResetCode(email, res.code).then(function (sent) {
+          if (sent && sent.ok) {
+            resetCodeNote.textContent = "📬 We emailed a 6-digit code to " + email + " (check your spam folder). It expires in 10 minutes.";
+            setMessage("Reset code sent. Enter it below with your new password.", "info");
+          } else {
+            resetCodeNote.textContent = "Demo reset code: " + res.code + " (valid for 10 minutes)";
+            setMessage("We couldn't send the email — here is your reset code instead.", "info");
+          }
+        });
+      } else {
+        resetCodeNote.textContent = "Demo reset code: " + res.code + " (valid for 10 minutes)";
+        setMessage("Reset code generated. Enter it below with your new password.", "info");
+      }
     });
   }
   if (resetForm) {

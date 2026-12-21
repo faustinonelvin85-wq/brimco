@@ -141,6 +141,19 @@
         <article class="panel">
           <div class="panel-head">
             <div>
+              <h2 class="panel-title">Email notifications</h2>
+              <p class="panel-sub" id="emailStatusText">Checking email service…</p>
+            </div>
+            <div class="order-receipt-actions">
+              <input type="email" id="emailTestTo" class="email-test-input" placeholder="Send test to…" aria-label="Email address for the test email" />
+              <button type="button" class="btn btn-dark" id="emailTestBtn">Send test email</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
               <h2 class="panel-title">Recent orders</h2>
               <p class="panel-sub">Latest activity from the storefront</p>
             </div>
@@ -272,6 +285,9 @@
 
   <script src="js/products.js"></script>
   <script src="js/store.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="js/email-config.js"></script>
+  <script src="js/email.js"></script>
   <script src="js/receipt.js"></script>
   <script src="js/admin.js"></script>
 </body>

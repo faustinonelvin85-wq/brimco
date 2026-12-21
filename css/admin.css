@@ -1128,3 +1128,19 @@
 .order-receipt-actions .btn {
   min-height: 42px;
 }
+
+/* ---------- Email notifications panel ---------- */
+.email-test-input {
+  min-width: 200px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.email-test-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

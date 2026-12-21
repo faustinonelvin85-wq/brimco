@@ -843,6 +843,19 @@
       createdAt: new Date().toISOString()
     };
 
+    /* Order confirmation email — fire-and-forget, never blocks checkout. */
+    if (window.BRIMCO_EMAIL && lastOrder.customer.email) {
+      window.BRIMCO_EMAIL.sendOrderConfirmation(lastOrder).then(function (res) {
+        if (res && res.ok) {
+          const note = $("#successEmailNote");
+          if (note) {
+            note.textContent = "📬 A confirmation email was sent to " + lastOrder.customer.email + ".";
+            note.hidden = false;
+          }
+        }
+      });
+    }
+
     state.cart = [];
     removePromo();
     saveCart();
@@ -851,6 +864,8 @@
     $(".modal-panel", checkoutModal).setAttribute("aria-labelledby", "successTitle");
     $("#checkoutView").hidden = true;
     $("#successView").hidden = false;
+    const emailNote = $("#successEmailNote");
+    if (emailNote) emailNote.hidden = true;
     $("#successViewReceipt").focus();
   });
 

@@ -1,0 +1,33 @@
+<!-- ============================================================
+     EMAILJS TEMPLATE 3 — Order status update
+     Paste this in EmailJS → Email Templates → Create → Content tab.
+     Subject suggestion: Order {{order_id}} is now {{new_status}} — BRIMCO.
+     Variables used: {{customer_name}} {{order_id}} {{new_status}}
+       {{order_status}} {{items_text}} {{total}} {{payment_method}}
+     ============================================================ -->
+<div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #fffdf9; border: 1px solid #e2dbcf; border-radius: 16px; overflow: hidden;">
+  <div style="background: #1c1a17; color: #f6f1e7; padding: 24px 28px 20px;">
+    <div style="font-size: 24px; letter-spacing: 2px; font-weight: 800;">BRIMCO<span style="color: #d9a441;">.</span></div>
+    <div style="font-size: 11px; letter-spacing: 2.4px; text-transform: uppercase; color: #b7ac97; margin-top: 4px;">Order update</div>
+    <div style="margin-top: 12px; font-size: 13px; color: #d9d2c2;">Order <b style="color: #fff;">#{{order_id}}</b></div>
+  </div>
+  <div style="padding: 24px 28px 28px; color: #1c1a17;">
+    <p style="margin: 0 0 14px; font-size: 14px;">Hi <b>{{customer_name}}</b>,</p>
+    <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6;">Good news — your order status was updated to:</p>
+    <div style="text-align: center; margin: 0 0 18px;">
+      <span style="display: inline-block; background: #e2f1e8; color: #2e7d43; font-size: 20px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; padding: 12px 30px; border-radius: 999px;">{{new_status}}</span>
+    </div>
+
+    <h3 style="font-size: 11px; letter-spacing: 2.2px; text-transform: uppercase; color: #8f8672; margin: 18px 0 8px;">Order recap</h3>
+    <div style="background: #f7f3ea; border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.9; white-space: pre-line;">{{items_text}}</div>
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px;">
+      <tr><td style="padding: 8px 0 0; font-weight: 700;">Total</td><td style="padding: 8px 0 0; text-align: right; font-weight: 700; font-size: 16px;">{{total}}</td></tr>
+      <tr><td style="padding: 4px 0; color: #4c463c; font-size: 12px;">Payment</td><td style="padding: 4px 0; text-align: right; color: #4c463c; font-size: 12px;">{{payment_method}}</td></tr>
+    </table>
+
+    <p style="margin: 18px 0 0; font-size: 13px; color: #4c463c;">Track your order anytime via <b>My orders</b> in your BRIMCO account.</p>
+  </div>
+  <div style="text-align: center; padding: 0 28px 24px; font-size: 12px; color: #8f8672;">
+    Salamat sa pagtangkilik ng BRIMCO ♥
+  </div>
+</div>

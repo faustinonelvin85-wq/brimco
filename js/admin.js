@@ -787,6 +787,13 @@
     populateOrderFilters();
     renderAll();
     toast("Order #" + id + " marked " + value);
+
+    /* Notify the customer by email — fire-and-forget. */
+    if (window.BRIMCO_EMAIL && updated && updated.customer.email) {
+      window.BRIMCO_EMAIL.sendStatusUpdate(updated, value).then(function (res) {
+        if (res && res.ok) toast("Email sent to " + updated.customer.email);
+      });
+    }
   });
 
   /* ============================================================
@@ -806,6 +813,53 @@
     renderAll();
     toast("Demo data restored");
   });
+
+  /* ============================================================
+     EMAIL NOTIFICATIONS
+     ============================================================ */
+  function renderEmailStatus() {
+    var el = $("#emailStatusText");
+    if (!el) return;
+    var email = window.BRIMCO_EMAIL;
+    if (!email) {
+      el.textContent = "Email module failed to load.";
+      return;
+    }
+    if (!email.isConfigured()) {
+      el.textContent = "Not configured yet — fill in js/email-config.js (EmailJS public key, service and template IDs), then refresh.";
+      return;
+    }
+    el.textContent = "Connected to EmailJS. Customers receive order confirmations and status updates; reset codes are emailed too.";
+  }
+
+  var emailTestBtn = $("#emailTestBtn");
+  if (emailTestBtn) {
+    emailTestBtn.addEventListener("click", function () {
+      var email = window.BRIMCO_EMAIL;
+      if (!email) return;
+      var to = ($("#emailTestTo") && $("#emailTestTo").value || "").trim();
+      if (!to || !DB.isEmail(to)) {
+        toast("Enter a valid email address first.");
+        return;
+      }
+      if (!email.isConfigured()) {
+        toast("Email not configured yet — see js/email-config.js.");
+        return;
+      }
+      emailTestBtn.disabled = true;
+      emailTestBtn.textContent = "Sending…";
+      email.sendTest(to).then(function (res) {
+        emailTestBtn.disabled = false;
+        emailTestBtn.textContent = "Send test email";
+        if (res && res.ok) {
+          toast("Test email sent to " + to + " 📬");
+        } else {
+          toast("Send failed — check the browser console and your EmailJS dashboard.");
+        }
+      });
+    });
+  }
+  renderEmailStatus();
 
   /* ============================================================
      BOOT

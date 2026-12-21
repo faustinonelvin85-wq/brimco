@@ -12,6 +12,7 @@ A premium cap shop website with a built-in storefront — 12+ styles (dad hats, 
 
 - 👤 **Customer accounts** — create an account / sign in from the header, checkout requires sign-in, and every order is saved to your account
 - 🔑 **Password reset & change** — "Forgot password?" sends a demo 6-digit reset code (10-min expiry), and signed-in users can change their password from the account panel
+- 📧 **Email notifications** (via EmailJS) — password reset codes, order confirmations and status updates are emailed to customers. Fill in `js/email-config.js` to enable; falls back to on-screen codes when not configured
 - 📦 **Stock management** — every product has a live stock level: storefront shows "Only X left" / "Sold out" badges, cart quantity is capped by stock, checkout decrements inventory, cancelled orders restore it, and the admin **Products & stock** view edits levels with ± steppers plus low-stock/sold-out KPIs
 - 🏷️ **Promo codes** — apply codes at checkout (`BRIMCO10` 10% off, `CAP50` ₱50 off min ₱500, `FREESHIP` free shipping min ₱800); discounts are revalidated server-side (store) when the order is placed and shown to admin
 - 🧾 **Order receipts** — branded printable HTML receipt you can view or download from checkout success, **My orders**, and the admin order modal
@@ -41,6 +42,21 @@ A premium cap shop website with a built-in storefront — 12+ styles (dad hats, 
 - Sample customers and orders are seeded automatically the first time the app runs in a browser. Use **Reset demo data** in the dashboard to restore them.
 
 > ⚠️ **Demo data layer:** accounts, sessions and orders are stored in this browser's `localStorage` (`js/store.js`) so the whole system works on static hosting. For a real production store, move auth, orders and payments to a backend such as Supabase or Firebase.
+
+## Email setup (EmailJS)
+
+Email notifications are powered by [EmailJS](https://www.emailjs.com) (free tier: 200 emails/month):
+
+1. Create a free EmailJS account and connect your Gmail (**Email Services → Add New Service → Gmail → Connect Account**) — copy the **Service ID**.
+2. Create three email templates (**Email Templates → Create**) — paste the template HTML from `promo/emailjs-templates/` — and copy each **Template ID**:
+   - Password reset code
+   - Order confirmation
+   - Status update
+3. Copy your **Public Key** (Account → General).
+4. Fill in `js/email-config.js` (public key, service ID, 3 template IDs) and set `enabled: true`.
+5. Test it from the admin dashboard (**Overview → Email notifications → Send test email**).
+
+Until configured, everything still works: reset codes are shown on screen instead of being emailed.
 
 ## Promo assets
 
