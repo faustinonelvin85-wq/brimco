@@ -1,0 +1,271 @@
+/* ============================================================
+   BRIMCO. — motion.css
+   Intro motion graphic (cinematic brand opener)
+   ============================================================ */
+
+:root {
+  --intro-dur: 3.4s;
+}
+
+/* Lock the page while the intro plays */
+body.intro-lock {
+  overflow: hidden;
+}
+
+/* ---------- Stage ---------- */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  overflow: hidden;
+  animation: intro-fade var(--intro-dur) var(--ease-out) forwards;
+  cursor: pointer;
+}
+
+.intro.done {
+  visibility: hidden;
+  display: none;
+}
+
+@keyframes intro-fade {
+  0%, 72%   { opacity: 1; }
+  88%       { opacity: 1; }
+  100%      { opacity: 0; }
+}
+
+/* Grain / texture flicker */
+.intro::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(226, 85, 44, 0.14), transparent 42%),
+    radial-gradient(circle at 75% 70%, rgba(240, 180, 60, 0.1), transparent 46%);
+  animation: intro-orbit 7s linear infinite;
+}
+
+@keyframes intro-orbit {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ---------- Curtain panels (sweep away at the end) ---------- */
+.intro-curtains {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  z-index: 3;
+}
+
+.intro-curtains i {
+  flex: 1;
+  background: var(--ink);
+  transform-origin: top;
+  animation: intro-curtain 0.9s 2.7s var(--ease-out) forwards;
+}
+
+.intro-curtains i:nth-child(2) { animation-delay: 2.78s; }
+.intro-curtains i:nth-child(3) { animation-delay: 2.86s; }
+.intro-curtains i:nth-child(4) { animation-delay: 2.94s; }
+.intro-curtains i:nth-child(5) { animation-delay: 3.02s; }
+
+@keyframes intro-curtain {
+  to { transform: translateY(-101%); }
+}
+
+/* ---------- Content ---------- */
+.intro-stage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  padding: 24px;
+}
+
+/* Cap SVG line-draw */
+.intro-cap {
+  width: clamp(140px, 22vw, 230px);
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.45));
+}
+
+.intro-cap path,
+.intro-cap line {
+  stroke: var(--paper);
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: intro-draw 1.3s var(--ease-out) forwards;
+}
+
+.intro-cap .cap-fill {
+  fill: var(--accent);
+  stroke: none;
+  opacity: 0;
+  animation: intro-fill 0.6s 1.05s ease forwards;
+}
+
+.intro-cap .cap-brim {
+  animation-delay: 0.35s;
+}
+
+.intro-cap .cap-panel {
+  animation-delay: 0.55s;
+}
+
+.intro-cap .cap-stitch {
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  stroke-dasharray: 6 8;
+  animation-delay: 0.8s;
+}
+
+@keyframes intro-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes intro-fill {
+  to { opacity: 1; }
+}
+
+/* Kinetic brand letters */
+.intro-brand {
+  display: flex;
+  gap: 2px;
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 8vw, 5.4rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  line-height: 1;
+}
+
+.intro-brand b {
+  display: inline-block;
+  font-weight: 400;
+  opacity: 0;
+  transform: translateY(46px) rotate(8deg);
+  animation: intro-letter 0.65s var(--ease-out) forwards;
+}
+
+.intro-brand b:nth-child(1) { animation-delay: 0.9s; }
+.intro-brand b:nth-child(2) { animation-delay: 1.0s; }
+.intro-brand b:nth-child(3) { animation-delay: 1.1s; }
+.intro-brand b:nth-child(4) { animation-delay: 1.2s; }
+.intro-brand b:nth-child(5) { animation-delay: 1.3s; }
+.intro-brand b:nth-child(6) { animation-delay: 1.4s; }
+
+.intro-brand b.accent {
+  color: var(--accent);
+}
+
+@keyframes intro-letter {
+  60% { transform: translateY(-7px) rotate(-2deg); }
+  to  { opacity: 1; transform: none; }
+}
+
+/* Tagline sweep */
+.intro-tag {
+  display: inline-block;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.intro-tag span {
+  display: inline-block;
+  transform: translateY(110%);
+  animation: intro-tag 0.7s 1.7s var(--ease-out) forwards;
+}
+
+@keyframes intro-tag {
+  to { transform: none; }
+}
+
+/* Loading bar */
+.intro-bar {
+  width: min(240px, 56vw);
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(244, 238, 227, 0.15);
+  overflow: hidden;
+}
+
+.intro-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  animation: intro-bar 2.3s 0.4s var(--ease-out) forwards;
+}
+
+@keyframes intro-bar {
+  to { width: 100%; }
+}
+
+/* Floating mini caps in the background */
+.intro-float {
+  position: absolute;
+  z-index: 1;
+  width: 64px;
+  opacity: 0;
+  animation: intro-pop 0.7s 1.5s var(--ease-out) forwards, intro-float 5s 2.2s ease-in-out infinite;
+}
+
+.intro-float svg path {
+  fill: none;
+  stroke: rgba(244, 238, 227, 0.22);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.intro-float.f1 { top: 16%; left: 12%; rotate: -14deg; animation-delay: 1.4s, 2.1s; }
+.intro-float.f2 { top: 22%; right: 14%; rotate: 12deg; animation-delay: 1.55s, 2.35s; }
+.intro-float.f3 { bottom: 18%; left: 20%; rotate: 9deg; width: 48px; animation-delay: 1.7s, 2.6s; }
+.intro-float.f4 { bottom: 24%; right: 18%; rotate: -10deg; width: 52px; animation-delay: 1.85s, 2.8s; }
+
+@keyframes intro-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to   { opacity: 0.9; transform: scale(1); }
+}
+
+@keyframes intro-float {
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 -16px; }
+}
+
+/* ---------- Reduced motion: skip entirely ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .intro,
+  .intro-curtains,
+  .intro-curtains i,
+  .intro::after,
+  .intro-cap path,
+  .intro-cap line,
+  .intro-cap .cap-fill,
+  .intro-brand b,
+  .intro-tag span,
+  .intro-bar i,
+  .intro-float {
+    animation: none !important;
+  }
+
+  .intro {
+    display: none;
+  }
+
+  body.intro-lock {
+    overflow: auto;
+  }
+}

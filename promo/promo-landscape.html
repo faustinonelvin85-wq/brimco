@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BRIMCO — Landscape Promo (1920×1080)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0a08; overflow: hidden; }
+  body { display: grid; place-items: center; font-family: "DM Sans", sans-serif; }
+  canvas {
+    display: block;
+    width: min(100vw, 177.78vh);
+    height: min(56.25vw, 100vh);
+    background: #181511;
+  }
+  body.capture { display: block; background: #181511; }
+  body.capture canvas { width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script src="../js/products.js"></script>
+<script>
+/* ============================================================
+   BRIMCO — Landscape promo motion graphic
+   1920 × 1080 · 30 fps · 28 s
+   Open normally to preview looping. Open with ?capture=1 and
+   call window.renderFrame(seconds) for deterministic frames.
+   ============================================================ */
+(function () {
+  const W = 1920, H = 1080, FPS = 30, DUR = 28;
+  const CAPTURE = new URLSearchParams(location.search).has("capture");
+  if (CAPTURE) document.body.classList.add("capture");
+
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+
+  const C = {
+    ink: "#181511", ink2: "#57503f", ink3: "#8a7f6c",
+    paper: "#f4eee3", paper2: "#ece4d5", paper3: "#e3d9c7",
+    card: "#fffdf9", accent: "#e2552c", accentDark: "#bf3f1b",
+    accentSoft: "#fbe3d7", gold: "#f0b43c", green: "#2f7a55", white: "#ffffff"
+  };
+
+  /* ---------- easing & helpers ---------- */
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const prog = (t, start, dur) => clamp((t - start) / dur);
+  const eOut = t => 1 - Math.pow(1 - t, 3);
+  const eOut5 = t => 1 - Math.pow(1 - t, 5);
+  const eIn = t => t * t * t;
+  const eInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const eBack = t => { const c = 1.70158; const c3 = c + 1; return 1 + c3 * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const eBackS = t => { const c = 2.2; const c3 = c + 1; return 1 + c3 * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const rnd = seed => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const money = n => "\u20B1" + n.toLocaleString("en-US");
+
+  function rr(x, y, w, h, r) {
+    const q = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + q, y);
+    ctx.arcTo(x + w, y, x + w, y + h, q);
+    ctx.arcTo(x + w, y + h, x, y + h, q);
+    ctx.arcTo(x, y + h, x, y, q);
+    ctx.arcTo(x, y, x + w, y, q);
+    ctx.closePath();
+  }
+
+  function fillRR(x, y, w, h, r, fill, stroke, lw) {
+    rr(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+
+  function txt(s, x, y, o = {}) {
+    const { size = 40, weight = 700, family = "DM Sans", color = C.ink, align = "left", baseline = "alphabetic", ls = 0, alpha = 1, italic = false } = o;
+    if (alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.font = `${italic ? "italic " : ""}${weight} ${size}px "${family}", Arial, sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    ctx.fillStyle = color;
+    ctx.letterSpacing = ls + "px";
+    ctx.fillText(s, x, y);
+    ctx.restore();
+  }
+
+  function measure(s, o = {}) {
+    const { size = 40, weight = 700, family = "DM Sans", ls = 0 } = o;
+    ctx.save();
+    ctx.font = `${weight} ${size}px "${family}", Arial, sans-serif`;
+    ctx.letterSpacing = ls + "px";
+    const w = ctx.measureText(s).width;
+    ctx.restore();
+    return w;
+  }
+
+  function wrap(s, maxW, o = {}) {
+    const words = s.split(" ");
+    const lines = [];
+    let cur = "";
+    for (const w of words) {
+      const test = cur ? cur + " " + w : w;
+      if (measure(test, o) > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = test;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  // Draw an image with object-fit: cover inside a rect
+  function cover(img, x, y, w, h) {
+    const ir = img.width / img.height, r = w / h;
+    let sw, sh, sx, sy;
+    if (ir > r) { sh = img.height; sw = sh * r; sx = (img.width - sw) / 2; sy = 0; }
+    else { sw = img.width; sh = sw / r; sx = 0; sy = (img.height - sh) / 2; }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function star(x, y, r, rot, fill) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = rot - Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 ? r * 0.44 : r;
+      const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function stars(x, y, size, count, color) {
+    for (let i = 0; i < count; i++) txt("\u2605", x + i * size * 1.05, y, { size, color, weight: 700 });
+  }
+
+  /* ---------- BRIMCO logo mark (from the site favicon) ---------- */
+  const P_CROWN = new Path2D("M8 24V9l7.5 7L22 5l6.5 11L36 9v15Z");
+  const P_LEFT = new Path2D("M8 24V9l7.5 7v8Z");
+  const P_RIGHT = new Path2D("M36 24V9l-7.5 7v8Z");
+  const P_BRIM = new Path2D("M3 26h26c6 0 10.5 2 12 5.5.8 1.7-.6 2.5-2 2.5H9c-4 0-6.5-2-6.5-4.5 0-1.5.2-2.7.5-3.5Z");
+
+  function logoMark(cx, cy, scale, opts = {}) {
+    const { brim = C.paper, crown = "#ff7a4d", side = C.accent, alpha = 1, rot = 0 } = opts;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.scale(scale / 44, scale / 44);
+    ctx.translate(-22, -19);
+    ctx.fillStyle = crown;
+    ctx.fill(P_CROWN);
+    ctx.strokeStyle = crown; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke(P_CROWN);
+    ctx.fillStyle = side;
+    ctx.fill(P_LEFT); ctx.fill(P_RIGHT);
+    ctx.fillStyle = brim;
+    ctx.fill(P_BRIM);
+    ctx.restore();
+  }
+
+  /* ---------- textures ---------- */
+  const noise = document.createElement("canvas");
+  noise.width = 270; noise.height = 480;
+  (function () {
+    const nctx = noise.getContext("2d");
+    const id = nctx.createImageData(noise.width, noise.height);
+    for (let i = 0; i < id.data.length; i += 4) {
+      const v = 90 + Math.random() * 165;
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = v;
+      id.data[i + 3] = Math.random() * 55;
+    }
+    nctx.putImageData(id, 0, 0);
+  })();
+
+  function grain(t) {
+    ctx.save();
+    ctx.globalAlpha = 0.075;
+    ctx.globalCompositeOperation = "overlay";
+    const ox = -Math.floor(rnd(t * FPS + 1) * 270);
+    const oy = -Math.floor(rnd(t * FPS + 9) * 480);
+    for (let x = ox; x < W; x += 270) for (let y = oy; y < H; y += 480) ctx.drawImage(noise, x, y);
+    ctx.restore();
+  }
+
+  function vignette(strength = 0.22) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, Math.hypot(W, H) * 0.56);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, `rgba(0,0,0,${strength})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function bgFill(color, t, glowColor, glow2) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, W, H);
+    if (glowColor) {
+      const gx = W * 0.5 + Math.cos(t * 0.35) * 440;
+      const gy = H * 0.42 + Math.sin(t * 0.3) * 240;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, 1000);
+      g.addColorStop(0, glowColor);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (glow2) {
+      const gx = W * 0.5 - Math.cos(t * 0.28 + 1) * 560;
+      const gy = H * 0.74 + Math.sin(t * 0.33 + 2) * 220;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, 900);
+      g.addColorStop(0, glow2);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  /* ---------- data ---------- */
+  let PRODUCTS = [];
+  const SHOW = [
+    "rope-detail-trucker",
+    "midnight-classic-snapback",
+    "sunrise-trucker",
+    "washed-sage-dad-hat",
+    "pine-performance-run-cap",
+    "two-tone-court-snapback"
+  ];
+  const imgs = {};
+
+  /* ============================================================
+     SCENE 0 — INTRO  (0.0 – 3.4s)
+     ============================================================ */
+  function sceneIntro(t) {
+    bgFill(C.ink, t, "rgba(226,85,44,0.33)", "rgba(240,180,60,0.16)");
+
+    // orbiting soft rings
+    ctx.save();
+    ctx.translate(W / 2, 360);
+    ctx.rotate(t * 0.25);
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 430 + i * 170, i * 1.2, i * 1.2 + 1.9);
+      ctx.strokeStyle = `rgba(244,238,227,${0.08 - i * 0.02})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // floating faint caps
+    const caps = [
+      { x: 250, y: 330, s: 118, r: -0.28, d: 0.1 },
+      { x: 1670, y: 300, s: 100, r: 0.32, d: 0.25 },
+      { x: 215, y: 800, s: 92, r: 0.22, d: 0.4 },
+      { x: 1700, y: 780, s: 126, r: -0.3, d: 0.18 },
+      { x: 600, y: 150, s: 70, r: 0.15, d: 0.32 },
+      { x: 1340, y: 920, s: 74, r: -0.12, d: 0.36 }
+    ];
+    caps.forEach((c, i) => {
+      const a = eOut(prog(t, c.d, 0.7)) * 0.16;
+      if (a <= 0) return;
+      const bob = Math.sin(t * 1.7 + i * 1.3) * 16;
+      logoMark(c.x, c.y + bob, c.s, { alpha: a, rot: c.r + Math.sin(t * 0.8 + i) * 0.1, brim: C.paper, crown: C.paper, side: C.paper });
+    });
+
+    // Logo mark pops in
+    const pop = eBackS(prog(t, 0.12, 0.75));
+    const markScale = 252 * pop * (1 + 0.025 * Math.sin(t * 3.2));
+    ctx.save();
+    ctx.shadowColor = "rgba(226,85,44,0.45)";
+    ctx.shadowBlur = 70;
+    logoMark(W / 2, 352 + (1 - eOut(prog(t, 0.12, 0.75))) * 40, markScale, { rot: Math.sin(t * 2.2) * 0.05 });
+    ctx.restore();
+
+    // Brand letters
+    const brand = "BRIMCO";
+    const fSize = 244;
+    const dotW = measure(".", { size: fSize, family: "Anton", weight: 400 });
+    const total = measure(brand, { size: fSize, family: "Anton", weight: 400 }) + dotW + 12;
+    let x = W / 2 - total / 2;
+    const baseY = 742;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, baseY - 250, W, 290);
+    ctx.clip();
+    for (let i = 0; i < brand.length; i++) {
+      const ch = brand[i];
+      const cw = measure(ch, { size: fSize, family: "Anton", weight: 400 });
+      const p = eOut5(prog(t, 0.72 + i * 0.075, 0.55));
+      const dy = (1 - p) * 260;
+      const rot = (1 - p) * (i % 2 ? 0.24 : -0.24);
+      ctx.save();
+      ctx.translate(x + cw / 2, baseY + dy);
+      ctx.rotate(rot);
+      txt(ch, -cw / 2, 0, { size: fSize, family: "Anton", weight: 400, color: C.paper });
+      ctx.restore();
+      x += cw + 2;
+    }
+    const dp = eBack(prog(t, 1.22, 0.5));
+    txt(".", x + 8, baseY, { size: fSize, family: "Anton", weight: 400, color: C.gold, alpha: clamp(dp), baseline: "alphabetic" });
+    ctx.restore();
+
+    // Tagline with growing tracking
+    const tp = eOut(prog(t, 1.45, 0.65));
+    const tagY = 846 + (1 - tp) * 18;
+    txt("PREMIUM CAPS FOR EVERY FIT", W / 2, tagY, {
+      size: 38, weight: 700, color: C.paper, align: "center", ls: lerp(5, 13, tp), alpha: tp
+    });
+
+    // orange rule under tagline
+    const lineP = eInOut(prog(t, 1.6, 0.7));
+    fillRR(W / 2 - 150 * lineP, 890, 300 * lineP, 4, 2, C.accent);
+
+    // load bar
+    const barW = 500, bx = W / 2 - barW / 2, by = 946;
+    const barA = eOut(prog(t, 0.5, 0.35)) * (1 - prog(t, 2.75, 0.35));
+    ctx.save();
+    ctx.globalAlpha = barA;
+    fillRR(bx, by, barW, 6, 3, "rgba(244,238,227,0.14)");
+    const fill = eInOut(prog(t, 0.55, 2.15));
+    const g = ctx.createLinearGradient(bx, 0, bx + barW, 0);
+    g.addColorStop(0, C.accent); g.addColorStop(1, C.gold);
+    fillRR(bx, by, Math.max(6, barW * fill), 6, 3, g);
+    const hx = bx + barW * fill;
+    const rg = ctx.createRadialGradient(hx, by + 3, 0, hx, by + 3, 26);
+    rg.addColorStop(0, "rgba(255,210,140,0.95)"); rg.addColorStop(1, "rgba(255,210,140,0)");
+    ctx.fillStyle = rg; ctx.fillRect(hx - 30, by - 28, 60, 62);
+    ctx.restore();
+
+    // bottom micro labels
+    txt("EST. MANILA", 96, 1024, { size: 25, weight: 700, color: C.ink3, ls: 6, alpha: eOut(prog(t, 1.9, 0.5)) });
+    txt("@BRIMCO.PH", W - 96, 1024, { size: 25, weight: 700, color: C.ink3, ls: 6, align: "right", alpha: eOut(prog(t, 2.0, 0.5)) });
+
+    vignette(0.34);
+  }
+
+  /* ============================================================
+     SCENE 1 — HOOK  (3.4 – 6.6s)
+     ============================================================ */
+  function sceneHook(t, lt) {
+    bgFill(C.paper, lt, "rgba(255,255,255,0.6)", "rgba(226,85,44,0.10)");
+
+    // giant rotating soft disc behind product
+    ctx.save();
+    ctx.translate(1420, 520);
+    ctx.rotate(lt * 0.22);
+    ctx.beginPath();
+    for (let i = 0; i < 56; i++) {
+      const a = (i / 56) * Math.PI * 2;
+      const r = 470 + Math.sin(i * 3 + lt * 2) * 18;
+      const px = Math.cos(a) * r, py = Math.sin(a) * r;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "rgba(226,85,44,0.14)";
+    ctx.fill();
+    ctx.restore();
+
+    // secondary faint gold disc
+    ctx.save();
+    ctx.translate(1600, 720);
+    ctx.rotate(-lt * 0.18);
+    ctx.beginPath();
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const r = 230 + Math.sin(i * 2.4 + lt * 1.6) * 12;
+      const px = Math.cos(a) * r, py = Math.sin(a) * r;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "rgba(240,180,60,0.16)";
+    ctx.fill();
+    ctx.restore();
+
+    // top eyebrow
+    const ep = eOut(prog(lt, 0.05, 0.45));
+    ctx.save();
+    ctx.globalAlpha = ep;
+    fillRR(96, 124, 486, 66, 33, C.ink);
+    txt("NEW SEASON \u00B7 VOL. 02", 126, 167, { size: 27, weight: 700, color: C.paper, ls: 4 });
+    ctx.restore();
+
+    // big kinetic head lines
+    const lines = [
+      { s: "LEVEL UP", c: C.ink, s0: 0.12 },
+      { s: "YOUR", c: C.ink, s0: 0.24 },
+      { s: "FIT.", c: C.accent, s0: 0.36 }
+    ];
+    const fs = 204;
+    const baseY = [392, 592, 802];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 200, 1040, 650);
+    ctx.clip();
+    lines.forEach((ln, i) => {
+      const p = eOut5(prog(lt, ln.s0, 0.55));
+      const dy = (1 - p) * 280;
+      const drift = Math.sin(lt * 1.1 + i) * 4;
+      const slideOut = eIn(prog(lt, 2.62, 0.32));
+      const dx = -slideOut * 520;
+      const size = i === 2 ? fs * 1.12 : fs;
+      txt(ln.s, 94 + dx, baseY[i] + dy + drift, {
+        size, family: "Anton", weight: 400, color: ln.c
+      });
+    });
+    // decorative star beside FIT
+    const sp = eBack(prog(lt, 0.7, 0.45));
+    if (sp > 0) {
+      ctx.save();
+      ctx.translate(596, 738);
+      ctx.rotate(lt * 1.4);
+      star(0, 0, 80 * sp, 0, C.gold);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // underline swoosh under FIT
+    const up = eInOut(prog(lt, 0.72, 0.5));
+    ctx.save();
+    ctx.strokeStyle = C.gold; ctx.lineWidth = 16; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(106, 842);
+    ctx.quadraticCurveTo(106 + 380 * up, 870, 106 + 740 * up, 822);
+    ctx.stroke();
+    ctx.restore();
+
+    // sub copy
+    const cp = eOut(prog(lt, 0.78, 0.5));
+    txt("12+ styles. Presyong abot-kaya.", 100, 900 + (1 - cp) * 24, { size: 38, weight: 600, color: C.ink2, alpha: cp });
+    txt("Find the cap that matches your vibe.", 100, 942 + (1 - cp) * 24, { size: 30, weight: 500, color: C.ink3, alpha: cp });
+
+    // circular product sticker
+    const img = imgs["rope-detail-trucker"];
+    const pop = eBackS(prog(lt, 0.55, 0.6));
+    if (img && pop > 0) {
+      ctx.save();
+      ctx.translate(1420, 520);
+      ctx.rotate(-0.10 + Math.sin(lt * 2) * 0.03);
+      ctx.scale(pop, pop);
+      // shadow plate
+      ctx.save();
+      ctx.shadowColor = "rgba(24,21,17,0.35)"; ctx.shadowBlur = 60; ctx.shadowOffsetY = 28;
+      ctx.beginPath(); ctx.arc(0, 0, 286, 0, Math.PI * 2); ctx.fillStyle = C.card; ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, 0, 262, 0, Math.PI * 2); ctx.clip();
+      ctx.translate(-262, -262);
+      cover(img, 0, 0, 524, 524);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, 0, 262, 0, Math.PI * 2);
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 10; ctx.stroke();
+      // little price tag
+      ctx.save();
+      ctx.translate(190, -214); ctx.rotate(0.2);
+      fillRR(-104, -44, 208, 88, 44, C.accent);
+      txt("\u20B1629", 0, 4, { size: 52, weight: 800, color: C.white, align: "center", baseline: "middle" });
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // scrolling marquee band
+    drawMarquee(lt, 1052, -0.022, C.ink, C.paper, [
+      "SNAPBACKS", "TRUCKERS", "DAD HATS", "5-PANELS", "FITTED", "PERFORMANCE"
+    ], 0.0);
+
+    vignette(0.1);
+  }
+
+  function drawMarquee(lt, y, rot, bg, fg, words, speedOffset) {
+    ctx.save();
+    ctx.translate(W / 2, y);
+    ctx.rotate(rot);
+    ctx.translate(-W / 2, 0);
+    fillRR(-400, -60, W + 800, 122, 0, bg);
+    ctx.beginPath(); ctx.rect(0, -60, W, 122); ctx.clip();
+    const fSize = 58;
+    const sep = "  \u2605  ";
+    const unit = words.join(sep) + sep;
+    const uw = measure(unit, { size: fSize, family: "Anton", weight: 400 });
+    const speed = 250;
+    let start = -((lt * speed + speedOffset * uw) % uw);
+    for (let x = start - uw; x < W + uw; x += uw) {
+      txt(unit, x, 20, { size: fSize, family: "Anton", weight: 400, color: fg });
+    }
+    ctx.restore();
+  }
+
+  /* ============================================================
+     SCENE 2 — PRODUCT SHOWCASE  (6.6 – 20.1s)
+     ============================================================ */
+  const ITEM = 2.25;
+
+  function sceneShop(t, lt) {
+    const idx = clamp(Math.floor(lt / ITEM), 0, SHOW.length - 1);
+    const u = lt - idx * ITEM;
+    const product = PRODUCTS.find(p => p.id === SHOW[idx]) || PRODUCTS[0];
+    const prev = PRODUCTS.find(p => p.id === SHOW[Math.max(0, idx - 1)]) || product;
+
+    // background crossfade from previous product palette
+    const pal = product.bg || ["#ece7de", "#d7cfc2"];
+    const pPal = prev.bg || pal;
+    ctx.fillStyle = pal[0]; ctx.fillRect(0, 0, W, H);
+    if (idx > 0 && u < 0.45) {
+      ctx.save(); ctx.globalAlpha = 1 - u / 0.45;
+      paintProductBg(pPal, lt);
+      ctx.restore();
+    }
+    paintProductBg(pal, lt, 0.55);
+
+    // giant index number behind info column
+    const enter = eOut5(clamp(u / 0.45));
+    const exit = eIn(clamp((u - (ITEM - 0.2)) / 0.2));
+    const numA = clamp(u / 0.2) * 0.065 * (1 - exit);
+    txt(String(idx + 1).padStart(2, "0"), W - 54 + (1 - enter) * 200, 1000, {
+      size: 660, family: "Anton", weight: 400, color: `rgba(24,21,17,${numA})`, align: "right"
+    });
+
+    // ---- top brand bar ----
+    logoMark(108, 88, 60, { brim: C.ink, crown: C.accent, side: C.accentDark });
+    txt("BRIMCO", 152, 104, { size: 50, family: "Anton", weight: 400, color: C.ink });
+    const bw = measure("BRIMCO", { size: 50, family: "Anton", weight: 400 });
+    txt(".", 152 + bw + 2, 104, { size: 50, family: "Anton", weight: 400, color: C.accent });
+    txt(`${String(idx + 1).padStart(2, "0")} / ${String(SHOW.length).padStart(2, "0")}`, W - 92, 102, {
+      size: 32, weight: 700, color: C.ink2, align: "right", ls: 3
+    });
+
+    // ---- product card group ----
+    const cardX = 96, cardY = 176, cardW = 820, cardH = 792, cardR = 56;
+    ctx.save();
+    ctx.translate(W / 2, cardY + cardH / 2);
+    const sc = lerp(0.86, 1, enter) * lerp(1, 0.9, exit);
+    ctx.rotate(lerp(0.085, 0, enter) - exit * 0.075);
+    ctx.scale(sc, sc);
+    ctx.translate(-W / 2 + lerp(560, 0, enter) - exit * 760, -(cardY + cardH / 2) + lerp(56, 0, enter) - exit * 190);
+    ctx.globalAlpha = clamp(u / 0.12) * (1 - exit);
+
+    // shadow + card
+    ctx.save();
+    ctx.shadowColor = "rgba(24,21,17,0.28)";
+    ctx.shadowBlur = 70; ctx.shadowOffsetY = 34;
+    fillRR(cardX, cardY, cardW, cardH, cardR, C.card);
+    ctx.restore();
+
+    // image inside card with slow zoom
+    const img = imgs[product.id];
+    ctx.save();
+    rr(cardX, cardY, cardW, cardH, cardR);
+    ctx.clip();
+    if (img) {
+      const zoom = lerp(1.13, 1.02, clamp(u / ITEM)) + exit * 0.08;
+      ctx.translate(cardX + cardW / 2, cardY + cardH / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cardW / 2 + Math.sin(lt * 0.9) * 8, -cardH / 2);
+      cover(img, 0, 0, cardW, cardH);
+    } else {
+      ctx.fillStyle = C.ink; ctx.fillRect(cardX, cardY, cardW, cardH);
+      logoMark(W / 2, cardY + cardH / 2, 300, {});
+    }
+    // subtle bottom gradient for depth
+    const g = ctx.createLinearGradient(0, cardY + cardH - 190, 0, cardY + cardH);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.24)");
+    ctx.fillStyle = g; ctx.fillRect(cardX, cardY, cardW, cardH);
+    ctx.restore();
+
+    // white inner edge
+    rr(cardX, cardY, cardW, cardH, cardR);
+    ctx.strokeStyle = "rgba(255,253,249,0.9)"; ctx.lineWidth = 10; ctx.stroke();
+
+    // category badge (top-left on card)
+    const badgeTxt = (product.badge || product.category || "").toUpperCase();
+    if (badgeTxt) {
+      const bp = eBack(clamp((u - 0.28) / 0.38));
+      if (bp > 0) {
+        const bw2 = measure(badgeTxt, { size: 31, weight: 800, ls: 3 }) + 58;
+        ctx.save();
+        ctx.translate(cardX + 34 + bw2 / 2, cardY + 56);
+        ctx.rotate(-0.06);
+        ctx.scale(bp, bp);
+        const isBadge = !!product.badge;
+        fillRR(-bw2 / 2, -33, bw2, 66, 33, isBadge ? C.accent : C.card);
+        txt(badgeTxt, 0, 2, { size: 31, weight: 800, color: isBadge ? C.white : C.ink, ls: 3, align: "center", baseline: "middle" });
+        ctx.restore();
+      }
+    }
+
+    // price sticker
+    const pp = eBackS(clamp((u - 0.34) / 0.42));
+    if (pp > 0) {
+      const px = cardX + cardW - 118, py = cardY + 50;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(0.14 + Math.sin(lt * 1.8) * 0.035);
+      ctx.scale(pp, pp);
+      ctx.save();
+      ctx.shadowColor = "rgba(24,21,17,0.3)"; ctx.shadowBlur = 28; ctx.shadowOffsetY = 12;
+      ctx.beginPath(); ctx.arc(0, 0, 112, 0, Math.PI * 2); ctx.fillStyle = C.gold; ctx.fill();
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, 0, 112, 0, Math.PI * 2);
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 7; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 94, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(24,21,17,0.35)"; ctx.lineWidth = 2.5; ctx.setLineDash([5, 7]); ctx.stroke(); ctx.setLineDash([]);
+      txt(product.oldPrice ? "SALE" : "ONLY", 0, -56, { size: 24, weight: 800, color: C.ink, ls: 4, align: "center" });
+      const priceStr = money(product.price);
+      const psz = priceStr.length > 6 ? 58 : 70;
+      txt(priceStr, 0, 4, { size: psz, family: "Anton", weight: 400, color: C.ink, align: "center", baseline: "middle" });
+      if (product.oldPrice) {
+        const os = money(product.oldPrice);
+        const ow = measure(os, { size: 26, weight: 700 });
+        txt(os, 0, 60, { size: 26, weight: 700, color: "rgba(24,21,17,0.6)", align: "center" });
+        ctx.strokeStyle = "rgba(24,21,17,0.65)"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-ow / 2 - 4, 51); ctx.lineTo(ow / 2 + 4, 51); ctx.stroke();
+      } else {
+        txt("PHP", 0, 62, { size: 22, weight: 800, color: C.ink, ls: 5, align: "center" });
+      }
+      ctx.restore();
+    }
+
+    // floating mini spark near image
+    const fs = eBack(clamp((u - 0.6) / 0.4));
+    if (fs > 0) {
+      ctx.save();
+      ctx.translate(cardX + 6, cardY + cardH - 76);
+      ctx.rotate(lt * 0.9);
+      star(0, 0, 42 * fs, 0, C.ink);
+      ctx.restore();
+    }
+    ctx.restore(); // card group
+
+    // ---- info block (right column) ----
+    ctx.save();
+    const X0 = 1000;
+    const ix = lerp(-70, 0, eOut(clamp((u - 0.18) / 0.45))) - exit * 140;
+    ctx.globalAlpha = clamp((u - 0.1) / 0.3) * (1 - exit);
+
+    // category eyebrow
+    txt(product.category.toUpperCase(), X0 + ix, 246, { size: 34, weight: 800, color: C.accent, ls: 7 });
+
+    // product name
+    const nameLines = wrap(product.name, 840, { size: 108, family: "Anton", weight: 400 });
+    nameLines.slice(0, 2).forEach((ln, i) => {
+      const p = eOut5(clamp((u - 0.16 - i * 0.06) / 0.45));
+      ctx.save();
+      const yTop = 270 + i * 108;
+      ctx.beginPath(); ctx.rect(0, yTop, W, 118); ctx.clip();
+      txt(ln, X0 + ix, yTop + 94 + (1 - p) * 120, { size: 108, family: "Anton", weight: 400, color: C.ink });
+      ctx.restore();
+    });
+    const nameBottom = 270 + Math.min(2, nameLines.length) * 108;
+
+    // rating row
+    const ry = nameBottom + 54;
+    stars(X0 + ix, ry, 40, 5, C.gold);
+    const rTxt = String(product.rating);
+    txt(rTxt, X0 + ix + 226, ry - 1, { size: 42, weight: 800, color: C.ink });
+    txt(`(${product.reviews} reviews)`, X0 + ix + 226 + measure(rTxt, { size: 42, weight: 800 }) + 12, ry - 1, { size: 34, weight: 600, color: C.ink2 });
+
+    // description
+    const descLines = wrap(product.desc, 845, { size: 34, weight: 500 });
+    descLines.slice(0, 3).forEach((ln, i) => {
+      txt(ln, X0 + ix, ry + 72 + i * 46, { size: 34, weight: 500, color: C.ink2 });
+    });
+
+    // trust pills
+    const pillY = 826;
+    const pills = ["CASH ON DELIVERY", "FREE SHIP OVER \u20B11,500"];
+    let px = X0 + ix;
+    pills.forEach((s, i) => {
+      const pw = measure(s, { size: 27, weight: 800, ls: 2 }) + 58;
+      const dark = i === 0;
+      fillRR(px, pillY, pw, 60, 30, dark ? C.ink : "rgba(24,21,17,0.08)");
+      txt(s, px + 29, pillY + 32, { size: 27, weight: 800, color: dark ? C.paper : C.ink, ls: 2, baseline: "middle" });
+      px += pw + 16;
+    });
+    ctx.restore();
+
+    // ---- progress pills ----
+    const dotY = 1012, dw = 86, gap = 18;
+    const totalW = SHOW.length * dw + (SHOW.length - 1) * gap;
+    let dx = W / 2 - totalW / 2;
+    for (let i = 0; i < SHOW.length; i++) {
+      const active = i === idx;
+      const grow = active ? eOut(clamp(u / 0.3)) : 0;
+      if (active) fillRR(dx, dotY, dw * grow, 12, 6, C.accent);
+      else fillRR(dx, dotY, dw * 0.34, 12, 6, "rgba(24,21,17,0.2)");
+      dx += dw + gap;
+    }
+
+    vignette(0.08);
+  }
+
+  function paintProductBg(pal, lt, strength = 1) {
+    ctx.save();
+    ctx.globalAlpha *= strength;
+    ctx.fillStyle = pal[0]; ctx.fillRect(0, 0, W, H);
+    // gradient to second colour bottom
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // soft moving blobs
+    const b1x = 1600 + Math.cos(lt * 0.5) * 150, b1y = 230 + Math.sin(lt * 0.4) * 90;
+    let rg = ctx.createRadialGradient(b1x, b1y, 0, b1x, b1y, 700);
+    rg.addColorStop(0, "rgba(255,255,255,0.45)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, 900);
+    const b2x = 380 + Math.sin(lt * 0.45) * 130, b2y = 900 + Math.cos(lt * 0.35) * 90;
+    rg = ctx.createRadialGradient(b2x, b2y, 0, b2x, b2y, 640);
+    rg.addColorStop(0, "rgba(255,255,255,0.35)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = rg; ctx.fillRect(0, 380, W, H - 380);
+    // dotted texture lines
+    ctx.fillStyle = "rgba(24,21,17,0.06)";
+    const off = (lt * 18) % 46;
+    for (let y = -46 + off; y < H + 46; y += 46) {
+      for (let x = 23; x < W; x += 46) {
+        ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ============================================================
+     SCENE 3 — PERKS  (20.1 – 24.4s)
+     ============================================================ */
+  function scenePerks(t, lt) {
+    bgFill(C.ink, lt + 10, "rgba(226,85,44,0.3)", "rgba(240,180,60,0.14)");
+
+    // eyebrow
+    const ep = eOut(prog(lt, 0.05, 0.4));
+    txt("WHY BRIMCO", 100, 206 + (1 - ep) * 20, { size: 34, weight: 800, color: C.gold, ls: 10, alpha: ep });
+
+    // headline lines
+    const heads = [
+      { s: "GOOD CAPS.", c: C.paper },
+      { s: "BETTER PERKS.", c: C.accent }
+    ];
+    heads.forEach((h, i) => {
+      const p = eOut5(prog(lt, 0.12 + i * 0.1, 0.5));
+      ctx.save();
+      const top = 238 + i * 130;
+      ctx.beginPath(); ctx.rect(0, top, 940, 140); ctx.clip();
+      txt(h.s, 92, top + 108 + (1 - p) * 150, { size: 126, family: "Anton", weight: 400, color: h.c });
+      ctx.restore();
+    });
+
+    // perk cards (2 × 2 grid, right side)
+    const perks = [
+      { t: "CASH ON DELIVERY", s: "Order now, pay when your cap arrives.", icon: "cod" },
+      { t: "FREE SHIPPING", s: "On every order over \u20B11,500.", icon: "truck" },
+      { t: "7-DAY EXCHANGE", s: "Wrong fit? Swap it, no drama.", icon: "swap" },
+      { t: "SHIPS IN 24 HRS", s: "Packed and handed to the courier.", icon: "bolt" }
+    ];
+    const cw = 420, ch = 336, gap = 32, x0 = 950, y0 = 200;
+    perks.forEach((pk, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const p = eBackS(prog(lt, 0.34 + i * 0.13, 0.5));
+      if (p <= 0) return;
+      const cx = x0 + col * (cw + gap) + cw / 2;
+      const cy = y0 + row * (ch + gap) + ch / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((col ? 0.022 : -0.022) + (1 - p) * (col ? 0.2 : -0.2));
+      ctx.scale(p, p);
+      ctx.translate(-cw / 2, -ch / 2);
+      // shadow
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.4)"; ctx.shadowBlur = 40; ctx.shadowOffsetY = 20;
+      fillRR(0, 0, cw, ch, 38, C.paper);
+      ctx.restore();
+      // icon disc
+      ctx.beginPath(); ctx.arc(78, 80, 44, 0, Math.PI * 2); ctx.fillStyle = i === 2 ? C.gold : C.accent; ctx.fill();
+      ctx.save();
+      ctx.translate(78, 80);
+      ctx.scale(0.9, 0.9);
+      drawIcon(pk.icon, 0, 0, i === 2 ? C.ink : C.white);
+      ctx.restore();
+      // index
+      txt("0" + (i + 1), cw - 36, 92, { size: 28, weight: 800, color: C.ink3, align: "right", ls: 3 });
+      // title
+      txt(pk.t, 34, 192, { size: 48, family: "Anton", weight: 400, color: C.ink });
+      // sub
+      const subL = wrap(pk.s, cw - 68, { size: 28, weight: 500 });
+      subL.slice(0, 2).forEach((ln, k) => txt(ln, 36, 240 + k * 38, { size: 28, weight: 500, color: C.ink2 }));
+      ctx.restore();
+    });
+
+    // stats strip (left-bottom)
+    const sp = eOut(prog(lt, 1.0, 0.5));
+    if (sp > 0) {
+      ctx.save();
+      ctx.globalAlpha = sp;
+      const y = 620 + (1 - sp) * 30;
+      txt("4.8", 96, y + 150, { size: 168, family: "Anton", weight: 400, color: C.gold });
+      txt("\u2605", 330, y + 140, { size: 72, color: C.gold });
+      txt("AVERAGE RATING", 102, y + 200, { size: 27, weight: 800, color: C.paper, ls: 6 });
+      txt("700+", 584, y + 150, { size: 160, family: "Anton", weight: 400, color: C.paper });
+      txt("HAPPY CUSTOMERS", 590, y + 200, { size: 27, weight: 800, color: C.paper, ls: 6 });
+      ctx.restore();
+    }
+
+    // bottom note
+    txt("NATIONWIDE DELIVERY \u00B7 2\u20135 BUSINESS DAYS", 100, 984, { size: 28, weight: 700, color: C.ink3, ls: 5, alpha: eOut(prog(lt, 1.25, 0.5)) });
+
+    vignette(0.32);
+  }
+
+  function drawIcon(type, x, y, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = 4.6; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (type === "cod") {
+      rr(-24, -15, 48, 30, 6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-15, 0, 2.5, 0, Math.PI * 2); ctx.arc(15, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (type === "truck") {
+      ctx.beginPath(); ctx.moveTo(-26, -14); ctx.lineTo(6, -14); ctx.lineTo(6, 8); ctx.lineTo(-26, 8); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(18, -8); ctx.lineTo(27, 1); ctx.lineTo(27, 8); ctx.lineTo(6, 8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-14, 11, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.stroke();
+      ctx.beginPath(); ctx.arc(18, 11, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.stroke();
+    } else if (type === "swap") {
+      ctx.beginPath(); ctx.arc(0, 0, 20, -2.5, -0.6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(20, -15); ctx.lineTo(19, -2); ctx.lineTo(7, -4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 20, 0.65, 2.55); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-20, 15); ctx.lineTo(-19, 2); ctx.lineTo(-7, 4); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(4, -24); ctx.lineTo(-14, 3); ctx.lineTo(-1, 3); ctx.lineTo(-6, 24); ctx.lineTo(15, -5); ctx.lineTo(2, -5); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ============================================================
+     SCENE 4 — OUTRO / CTA  (24.4 – 28.0s)
+     ============================================================ */
+  function sceneOutro(t, lt) {
+    bgFill(C.paper, lt + 20, "rgba(255,255,255,0.65)", "rgba(226,85,44,0.1)");
+
+    // rotating sunburst behind logo
+    ctx.save();
+    ctx.translate(W / 2, 300);
+    ctx.rotate(lt * 0.12);
+    for (let i = 0; i < 20; i++) {
+      ctx.rotate((Math.PI * 2) / 20);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(-36, -640); ctx.lineTo(36, -640); ctx.closePath();
+      ctx.fillStyle = i % 2 ? "rgba(226,85,44,0.055)" : "rgba(240,180,60,0.065)";
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // logo mark
+    const pop = eBackS(prog(lt, 0.08, 0.6));
+    if (pop > 0) {
+      ctx.save();
+      ctx.shadowColor = "rgba(24,21,17,0.16)"; ctx.shadowBlur = 36; ctx.shadowOffsetY = 16;
+      logoMark(W / 2, 300, 192 * pop, { brim: C.ink, crown: C.accent, side: C.accentDark, rot: Math.sin(lt * 2.4) * 0.045 });
+      ctx.restore();
+    }
+
+    // BRIMCO. brand
+    const brand = "BRIMCO.";
+    const fs = 172;
+    const tw = measure(brand, { size: fs, family: "Anton", weight: 400, ls: 0 }) + brand.length * 2;
+    let x = W / 2 - tw / 2;
+    const baseY = 548;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, baseY - 200, W, 220); ctx.clip();
+    for (let i = 0; i < brand.length; i++) {
+      const ch = brand[i], isLast = i === brand.length - 1;
+      const cw = measure(ch, { size: fs, family: "Anton", weight: 400 });
+      const p = eOut5(prog(lt, 0.22 + i * 0.06, 0.45));
+      const dy = (1 - p) * 200;
+      ctx.save();
+      ctx.translate(x + cw / 2, baseY + dy);
+      ctx.rotate((1 - p) * (i % 2 ? 0.2 : -0.2));
+      txt(ch, -cw / 2, 0, { size: fs, family: "Anton", weight: 400, color: isLast ? C.accent : C.ink });
+      ctx.restore();
+      x += cw + 2;
+    }
+    ctx.restore();
+
+    // eyebrow tagline
+    const tp = eOut(prog(lt, 0.62, 0.45));
+    txt("WEAR YOUR CROWN", W / 2, 634 + (1 - tp) * 20, { size: 36, weight: 800, color: C.accent, ls: lerp(5, 12, tp), align: "center", alpha: tp });
+
+    // CTA button with pulse
+    const bp = eBackS(prog(lt, 0.76, 0.5));
+    if (bp > 0) {
+      const pulse = 1 + Math.sin(lt * 5.2) * 0.035 * prog(lt, 1.0, 0.3);
+      ctx.save();
+      ctx.translate(W / 2, 748);
+      ctx.scale(bp * pulse, bp * pulse);
+      ctx.save();
+      ctx.shadowColor = "rgba(226,85,44,0.45)"; ctx.shadowBlur = 54; ctx.shadowOffsetY = 22;
+      fillRR(-282, -66, 564, 132, 66, C.accent);
+      ctx.restore();
+      txt("SHOP NOW", -28, 5, { size: 50, weight: 800, color: C.white, align: "center", baseline: "middle", ls: 3 });
+      ctx.strokeStyle = C.white; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      const ax = 140 + Math.sin(lt * 5.2) * 8;
+      ctx.beginPath(); ctx.moveTo(ax, 0); ctx.lineTo(ax + 42, 0); ctx.moveTo(ax + 23, -19); ctx.lineTo(ax + 42, 0); ctx.lineTo(ax + 23, 19); ctx.stroke();
+      ctx.restore();
+    }
+
+    // handle + sub
+    const hp = eOut(prog(lt, 0.95, 0.45));
+    txt("@brimco.ph", W / 2, 882 + (1 - hp) * 20, { size: 40, weight: 800, color: C.ink, align: "center", alpha: hp });
+    txt("12+ styles \u00B7 from \u20B1449", W / 2, 920 + (1 - hp) * 20, { size: 29, weight: 600, color: C.ink2, align: "center", alpha: hp });
+
+    // trust chips row
+    const chips = ["COD NATIONWIDE", "FREE SHIP \u20B11,500+", "7-DAY EXCHANGE"];
+    const chipFs = 25;
+    const chipH = 48;
+    const widths = chips.map(s => measure(s, { size: chipFs, weight: 800, ls: 2 }) + 52);
+    const totalW = widths.reduce((a, b) => a + b, 0) + 16 * (chips.length - 1);
+    let cx = W / 2 - totalW / 2;
+    chips.forEach((s, i) => {
+      const p = eOut(prog(lt, 1.05 + i * 0.08, 0.4));
+      ctx.save(); ctx.globalAlpha = p;
+      fillRR(cx, 938, widths[i], chipH, chipH / 2, "rgba(24,21,17,0.07)");
+      txt(s, cx + widths[i] / 2, 938 + chipH / 2 + 1, { size: chipFs, weight: 800, color: C.ink, ls: 2, align: "center", baseline: "middle" });
+      ctx.restore();
+      cx += widths[i] + 16;
+    });
+
+    // bottom scrolling band
+    drawMarquee(lt + 2, 1042, 0, C.ink, C.paper, ["WEAR YOUR CROWN", "BRIMCO", "SHOP NOW", "@BRIMCO.PH"], 0);
+
+    vignette(0.1);
+  }
+
+  /* ============================================================
+     Scene transitions (slanted wipe)
+     ============================================================ */
+  const BOUNDARIES = [3.4, 6.6, 20.1, 24.4];
+
+  function drawWipe(t, b) {
+    const HALF = 0.3;
+    const p = (t - (b - HALF)) / (HALF * 2);
+    if (p <= 0 || p >= 1) return;
+    const e = (p - 0.5) * 2; // -1 → 1
+    const TRAVEL = W + 1500;
+
+    const drawBand = (offset, color) => {
+      ctx.beginPath();
+      ctx.moveTo(-700 + offset, 0);
+      ctx.lineTo(W + 500 + offset, 0);
+      ctx.lineTo(W + 220 + offset, H);
+      ctx.lineTo(-980 + offset, H);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    drawBand(e * TRAVEL - 260, C.accent);
+    drawBand(e * TRAVEL, C.ink);
+    drawBand(e * TRAVEL + 230, C.gold);
+  }
+
+  /* ============================================================
+     Master timeline
+     ============================================================ */
+  function renderFrame(t) {
+    t = clamp(t, 0, DUR);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, W, H);
+
+    if (t < 3.4) sceneIntro(t);
+    else if (t < 6.6) sceneHook(t, t - 3.4);
+    else if (t < 20.1) sceneShop(t, t - 6.6);
+    else if (t < 24.4) scenePerks(t, t - 20.1);
+    else sceneOutro(t, t - 24.4);
+
+    // film grain over everything
+    grain(t);
+
+    // scene wipes on top
+    BOUNDARIES.forEach(b => drawWipe(t, b));
+
+    // subtle final fade-in at very start (from black)
+    if (t < 0.18) {
+      ctx.fillStyle = `rgba(12,10,8,${1 - t / 0.18})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  window.renderFrame = renderFrame;
+  window.PROMO_META = { W, H, FPS, DUR };
+
+  /* ---------- boot ---------- */
+  async function boot() {
+    // fonts
+    try {
+      await Promise.all([
+        document.fonts.load("400 100px Anton"),
+        document.fonts.load("700 40px 'DM Sans'"),
+        document.fonts.load("800 40px 'DM Sans'"),
+        document.fonts.load("500 30px 'DM Sans'"),
+        document.fonts.load("600 30px 'DM Sans'")
+      ]);
+      await document.fonts.ready;
+    } catch (e) { /* keep going with fallbacks */ }
+
+    // products from store catalogue
+    const list = window.CAP_PRODUCTS || [];
+    PRODUCTS = SHOW.map(id => list.find(p => p.id === id)).filter(Boolean);
+    if (!PRODUCTS.length) PRODUCTS = list.slice(0, 6);
+
+    // preload product images
+    await Promise.all(PRODUCTS.map(p => new Promise(res => {
+      const im = new Image();
+      im.onload = () => { imgs[p.id] = im; res(); };
+      im.onerror = () => res();
+      im.src = "../" + p.image;
+    })));
+
+    renderFrame(0);
+
+    if (CAPTURE) {
+      window.__ready = true;
+      return;
+    }
+
+    // live preview loop
+    let start = performance.now();
+    function loop(now) {
+      const t = ((now - start) / 1000) % DUR;
+      renderFrame(t);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    window.addEventListener("keydown", e => {
+      if (e.code === "Space") { start = performance.now(); }
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
