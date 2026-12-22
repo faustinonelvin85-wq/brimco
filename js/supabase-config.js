@@ -20,13 +20,13 @@
 
 window.BRIMCO_SUPABASE_CONFIG = {
   /* Flip to true once the values below are filled in. */
-  enabled: false,
+  enabled: true,
 
   /* From Supabase dashboard → Project Settings → API. */
-  url: "YOUR_PROJECT_URL",
+  url: "https://ciwejfcnmkbehknowwyw.supabase.co",
 
-  /* From Supabase dashboard → Project Settings → API → anon public. */
-  anonKey: "YOUR_ANON_KEY",
+  /* From Supabase dashboard → Project Settings → API → publishable/anon key. */
+  anonKey: "sb_publishable_w6XqGbfIE8lfno7rDMwK7A_ft6UfNuT",
 
   /* Emails that get the admin role automatically when their
      profile is first created (used for the demo admin account). */
