@@ -7,6 +7,28 @@ Contact details:
 - Email: faustinonelvin85@gmail.com
 - Presentation: https://faustinonelvin85-wq.github.io/brimco/sales-kit/presentation.html
 
+## Screenshots (in `sales-kit/screenshots/`)
+
+Attach 3–4 of these to your post (Facebook shows them as a photo grid):
+
+| # | File | What it shows | Best for |
+|---|------|---------------|----------|
+| 1 | `01-storefront-hero.jpg` | Storefront homepage hero | First/cover photo |
+| 2 | `02-storefront-collection.jpg` | Collection filters + search | Storefront post |
+| 3 | `03-product-cards.jpg` | Product cards with prices & stock | Storefront post |
+| 4 | `04-cart.jpg` | Shopping bag + free-shipping meter | Storefront / checkout post |
+| 5 | `05-account-modal.jpg` | Customer account + order history | Customer accounts post |
+| 6 | `06-checkout.jpg` | Checkout form + payment options + promo code | Checkout post |
+| 7 | `07-admin-overview.jpg` | Admin dashboard KPIs + sales chart | Admin dashboard post |
+| 8 | `08-admin-orders.jpg` | Admin orders list + statuses + Export CSV | Admin dashboard post |
+| 9 | `09-admin-products-stock.jpg` | Admin products & stock control | Admin dashboard post |
+| 10 | `10-presentation-cover.jpg` | Presentation cover slide ("Online in 24 Hours") | Main FB post |
+| 11 | `11-presentation-pricing.jpg` | Pricing slide (₱18,000 one-time) | Pricing post |
+
+**Suggested 4-photo combo for the main post:** `01-storefront-hero.jpg` → `07-admin-overview.jpg` → `08-admin-orders.jpg` → `11-presentation-pricing.jpg`
+
+**Suggested 4-photo combo for a group post:** `03-product-cards.jpg` → `04-cart.jpg` → `07-admin-overview.jpg` → `10-presentation-cover.jpg`
+
 ---
 
 ## VERSION 1 — Main Facebook Post (recommended)
