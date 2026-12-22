@@ -832,6 +832,28 @@
     el.textContent = "Connected to EmailJS. Customers receive order confirmations and status updates; reset codes are emailed too.";
   }
 
+  function renderCloudStatus() {
+    var el = $("#cloudStatusText");
+    if (!el) return;
+    var sb = window.BRIMCO_SUPABASE;
+    if (!sb) {
+      el.textContent = "Cloud module failed to load — running on local demo data.";
+      return;
+    }
+    var st = sb.status();
+    if (!st.configured) {
+      el.textContent = "Demo mode (localStorage). Create a free Supabase project, run supabase-schema.sql, fill in js/supabase-config.js and set enabled: true.";
+      return;
+    }
+    if (!st.sdkLoaded) {
+      el.textContent = "Supabase SDK failed to load — check your internet connection.";
+      return;
+    }
+    el.textContent = st.lastError
+      ? "Supabase configured but the last sync failed: " + st.lastError
+      : "Connected to Supabase. Orders, users, stock, promos and reset codes sync to the cloud automatically.";
+  }
+
   var emailTestBtn = $("#emailTestBtn");
   if (emailTestBtn) {
     emailTestBtn.addEventListener("click", function () {
@@ -860,6 +882,7 @@
     });
   }
   renderEmailStatus();
+  renderCloudStatus();
 
   /* ============================================================
      BOOT
@@ -867,4 +890,11 @@
   populateOrderFilters();
   setView("overview");
   syncGate();
+
+  /* Cloud data just arrived (Supabase pull at boot) — re-render. */
+  window.addEventListener("brimco:cloudsync", function () {
+    if (window.BRIMCO_DB && window.BRIMCO_DB.currentUser && !window.BRIMCO_DB.currentUser()) return;
+    populateOrderFilters();
+    renderAll();
+  });
 })();

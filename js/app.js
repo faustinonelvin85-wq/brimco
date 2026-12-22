@@ -156,7 +156,7 @@
           '<div class="qty" role="group" aria-label="Quantity for ' + escapeHtml(p.name) + '">' +
             '<button type="button" data-action="dec" aria-label="Decrease quantity"' + (item.qty <= 1 ? " disabled" : "") + ">−</button>" +
             '<span aria-live="polite">' + item.qty + "</span>" +
-            '<button type="button" data-action="inc" aria-label="Increase quantity"' + (item.qty >= maxFor(id) ? " disabled" : "") + ">+</button>" +
+            '<button type="button" data-action="inc" aria-label="Increase quantity"' + (item.qty >= maxFor(item.id) ? " disabled" : "") + ">+</button>" +
           "</div>" +
         "</div>" +
         '<div class="cart-item-right">' +
@@ -1073,4 +1073,10 @@
   syncCartUI();
   onScroll();
   initReveal();
+
+  /* Cloud data just arrived (Supabase pull at boot) — re-render. */
+  window.addEventListener("brimco:cloudsync", function () {
+    syncCartUI();
+    renderProducts();
+  });
 })();

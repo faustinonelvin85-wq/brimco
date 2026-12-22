@@ -55,6 +55,12 @@
     return new Date().toISOString();
   }
 
+  /* Optional cloud sync layer (js/supabase.js). Every write below is
+     mirrored to Supabase when it is configured — always fire-and-forget. */
+  function cloud() {
+    return window.BRIMCO_SUPABASE || null;
+  }
+
   function uid(prefix) {
     return (prefix || "id") + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
@@ -155,6 +161,8 @@
     users.push(user);
     saveUsers(users);
     write(KEY.session, { userId: user.id, at: nowISO() });
+    var c = cloud();
+    if (c) c.pushUser(user);
     return { ok: true, user: publicUser(user) };
   }
 
@@ -198,6 +206,8 @@
       expiresAt: Date.now() + 10 * 60 * 1000
     };
     write(KEY.resets, resets);
+    var cl = cloud();
+    if (cl) cl.pushReset(target, resets[target]);
 
     /* Static hosting has no mail backend, so the demo returns the
        code inline instead of emailing it. */
@@ -226,6 +236,11 @@
     saveUsers(users);
     delete resets[target];
     write(KEY.resets, resets);
+    var cl = cloud();
+    if (cl) {
+      cl.pushUser(user);
+      cl.clearReset(target);
+    }
     return { ok: true, message: "Password updated. You can sign in now." };
   }
 
@@ -241,6 +256,8 @@
 
     stored.pass = hashPassword(newPass);
     saveUsers(users);
+    var cl = cloud();
+    if (cl) cl.pushUser(stored);
     return { ok: true, message: "Password changed successfully." };
   }
 
@@ -351,6 +368,13 @@
 
     list.push(order);
     saveOrders(list);
+    var cl = cloud();
+    if (cl) {
+      cl.pushOrder(order);
+      items.forEach(function (item) {
+        cl.pushStock(item.id, getStockFor(item.id));
+      });
+    }
     return order;
   }
 
@@ -384,6 +408,15 @@
     }
 
     saveOrders(list);
+    var cl = cloud();
+    if (cl) {
+      cl.pushOrder(order);
+      if (order.status === "Cancelled" && !wasCancelled && !order.stockRestored) {
+        (order.items || []).forEach(function (item) { cl.pushStock(item.id, getStockFor(item.id)); });
+      } else if (status !== "Cancelled" && wasCancelled && order.stockRestored) {
+        (order.items || []).forEach(function (item) { cl.pushStock(item.id, getStockFor(item.id)); });
+      }
+    }
     return true;
   }
 
@@ -427,6 +460,8 @@
     if (!Array.isArray(promos) || !promos.length) {
       promos = defaultPromos();
       write(KEY.promos, promos);
+      var cl = cloud();
+      if (cl) promos.forEach(function (p) { cl.pushPromo(p); });
     }
     return promos;
   }
@@ -492,6 +527,8 @@
     var map = getStock();
     map[productId] = Math.max(0, parseInt(qty, 10) || 0);
     write(KEY.stock, map);
+    var cl = cloud();
+    if (cl) cl.pushStock(productId, map[productId]);
     return map[productId];
   }
 
@@ -621,6 +658,8 @@
       localStorage.removeItem(KEY.resets);
       localStorage.removeItem(KEY.seed);
     } catch (err) { /* ignore */ }
+    var cl = cloud();
+    if (cl) cl.deleteAllOrders();
     seedDemoData();
   }
 
@@ -663,4 +702,10 @@
   };
 
   seedDemoData();
+
+  /* Cloud sync (Supabase) — pull remote state at boot; the
+     "brimco:cloudsync" event lets the UI re-render fresh data. */
+  if (window.BRIMCO_SUPABASE && window.BRIMCO_SUPABASE.available()) {
+    window.BRIMCO_SUPABASE.pullAll();
+  }
 })();

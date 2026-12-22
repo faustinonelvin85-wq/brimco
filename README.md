@@ -13,6 +13,7 @@ A premium cap shop website with a built-in storefront — 12+ styles (dad hats, 
 - 👤 **Customer accounts** — create an account / sign in from the header, checkout requires sign-in, and every order is saved to your account
 - 🔑 **Password reset & change** — "Forgot password?" sends a demo 6-digit reset code (10-min expiry), and signed-in users can change their password from the account panel
 - 📧 **Email notifications** (via EmailJS) — password reset codes, order confirmations and status updates are emailed to customers. Fill in `js/email-config.js` to enable; falls back to on-screen codes when not configured
+- 🗄️ **Cloud database** (via Supabase) — orders, users, stock, promos and reset codes sync to the cloud. Fill in `js/supabase-config.js` to enable; runs on localStorage (demo mode) until then
 - 📦 **Stock management** — every product has a live stock level: storefront shows "Only X left" / "Sold out" badges, cart quantity is capped by stock, checkout decrements inventory, cancelled orders restore it, and the admin **Products & stock** view edits levels with ± steppers plus low-stock/sold-out KPIs
 - 🏷️ **Promo codes** — apply codes at checkout (`BRIMCO10` 10% off, `CAP50` ₱50 off min ₱500, `FREESHIP` free shipping min ₱800); discounts are revalidated server-side (store) when the order is placed and shown to admin
 - 🧾 **Order receipts** — branded printable HTML receipt you can view or download from checkout success, **My orders**, and the admin order modal
@@ -57,6 +58,18 @@ Email notifications are powered by [EmailJS](https://www.emailjs.com) (free tier
 5. Test it from the admin dashboard (**Overview → Email notifications → Send test email**).
 
 Until configured, everything still works: reset codes are shown on screen instead of being emailed.
+
+## Database setup (Supabase)
+
+Orders, accounts, stock and promos sync to a free [Supabase](https://supabase.com) database when configured:
+
+1. Create a free Supabase project (no credit card needed).
+2. **SQL Editor → New query** → paste all of `supabase-schema.sql` → **Run**.
+3. **Project Settings → API** → copy the **Project URL** and **anon public key**.
+4. Fill in `js/supabase-config.js` (URL, anon key) and set `enabled: true`.
+5. Open the shop once — the existing local data (demo users, orders, stock, promos) is auto-seeded to the cloud, and after that every order/account/stock change syncs automatically.
+
+Until configured, the shop runs in demo mode on localStorage — nothing breaks either way.
 
 ## Promo assets
 
