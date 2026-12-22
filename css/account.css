@@ -481,6 +481,10 @@
   font-weight: 600;
 }
 
+.promo-applied[hidden] {
+  display: none;
+}
+
 .promo-remove {
   border: none;
   background: none;

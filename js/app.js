@@ -597,6 +597,74 @@
     showToast("Signed out. Your bag is saved on this device.");
   });
 
+  /* ---------- E-wallet payment panel (GCash / Maya) ---------- */
+  function paymentCfg() {
+    return (window.BRIMCO_PAYMENT_CONFIG && typeof window.BRIMCO_PAYMENT_CONFIG === "object")
+      ? window.BRIMCO_PAYMENT_CONFIG : {};
+  }
+
+  function selectedPayment() {
+    const input = checkoutForm.querySelector('input[name="payment"]:checked');
+    return input ? input.value : "Cash on Delivery";
+  }
+
+  function isEwallet(method) {
+    return method === "GCash" || method === "Maya";
+  }
+
+  function checkoutTotal() {
+    return Math.max(0, cartSubtotal() - promoDiscount() + shippingFee());
+  }
+
+  function syncEwalletPanel() {
+    const panel = $("#ewalletPanel");
+    if (!panel) return;
+    const method = selectedPayment();
+    const show = isEwallet(method);
+    panel.hidden = !show;
+    if (!show) {
+      const ref = $("#coPaymentRef");
+      if (ref) {
+        ref.closest(".field").classList.remove("invalid");
+        ref.removeAttribute("aria-invalid");
+      }
+      const err = $("#coPaymentRefErr");
+      if (err) err.textContent = "";
+      return;
+    }
+    const cfg = paymentCfg()[method.toLowerCase()] || {};
+    const label = cfg.label || method;
+    const amount = peso(checkoutTotal());
+    $("#ewalletLabel").textContent = label;
+    $("#ewalletApp").textContent = label;
+    $("#ewalletApp2").textContent = label;
+    $("#ewalletAmount").textContent = amount;
+    $("#ewalletNumber").textContent = cfg.number || "0966 349 4590";
+    $("#ewalletName").textContent = cfg.name || "";
+    const qr = $("#ewalletQr");
+    if (cfg.qr) {
+      qr.innerHTML = "";
+      const img = document.createElement("img");
+      img.src = cfg.qr;
+      img.alt = label + " payment QR code";
+      qr.appendChild(img);
+    } else {
+      qr.innerHTML = '<span class="ewallet-qr-ph">QR code<br>placeholder</span>';
+    }
+  }
+
+  $$('input[name="payment"]', checkoutForm).forEach(function (input) {
+    input.addEventListener("change", syncEwalletPanel);
+  });
+  $("#coPaymentRef").addEventListener("input", function () {
+    const field = this.closest(".field");
+    if (field.classList.contains("invalid")) {
+      field.classList.remove("invalid");
+      this.removeAttribute("aria-invalid");
+      $("#coPaymentRefErr").textContent = "";
+    }
+  });
+
   function renderCheckoutSummary() {
     const sub = cartSubtotal();
     const disc = promoDiscount();
@@ -618,6 +686,7 @@
       '<div class="os-row os-total"><span>Total</span><span>' + peso(total) + "</span></div>";
 
     $("#checkoutSummary").innerHTML = html;
+    syncEwalletPanel();
   }
 
   /* ---------- Promo codes ---------- */
@@ -692,6 +761,18 @@
     setFieldError(address, $("#coAddressErr"), msg);
     if (msg) valid = false;
 
+    /* GCash / Maya — require the payment reference number. */
+    const method = selectedPayment();
+    if (isEwallet(method)) {
+      const ref = $("#coPaymentRef");
+      const val = ref.value.trim();
+      if (!val) msg = "Enter the reference number from your " + method + " receipt.";
+      else if (!/^[A-Za-z0-9]{6,24}$/.test(val)) msg = "Reference number should be 6–24 letters or digits — check your " + method + " receipt.";
+      else msg = "";
+      setFieldError(ref, $("#coPaymentRefErr"), msg);
+      if (msg) valid = false;
+    }
+
     if (!valid) {
       const firstInvalid = $(".field.invalid input, .field.invalid textarea", checkoutForm);
       if (firstInvalid) firstInvalid.focus();
@@ -707,6 +788,7 @@
     $$(".field", checkoutForm).forEach(function (f) { f.classList.remove("invalid"); });
     $$(".field-error", checkoutForm).forEach(function (el) { el.textContent = ""; });
     $$("input, textarea", checkoutForm).forEach(function (el) { el.removeAttribute("aria-invalid"); });
+    syncEwalletPanel();
   }
 
   function openCheckout() {
@@ -769,6 +851,7 @@
     const address = $("#coAddress").value.trim();
     const paymentInput = checkoutForm.querySelector('input[name="payment"]:checked');
     const payment = paymentInput ? paymentInput.value : "Cash on Delivery";
+    const paymentReference = isEwallet(payment) ? $("#coPaymentRef").value.trim().toUpperCase() : "";
     const count = cartCount();
 
     const db = window.BRIMCO_DB;
@@ -780,6 +863,7 @@
     const pending = db ? db.createOrder({
       customer: { name: name, phone: phone, address: address, email: user ? user.email : "" },
       payment: payment,
+      paymentReference: paymentReference,
       promoCode: state.promo ? state.promo.code : "",
       items: state.cart.map(function (item) {
         const p = byId(item.id);
@@ -818,7 +902,9 @@
 
       const paymentHtml = payment === "Cash on Delivery"
         ? "Prepare <strong>" + peso(total) + "</strong> for Cash on Delivery."
-        : "We'll send a " + escapeHtml(payment) + " payment link to <strong>" + escapeHtml(phone) + "</strong>.";
+        : "We'll verify your " + escapeHtml(payment) + " payment" +
+          (paymentReference ? " (ref <strong>" + escapeHtml(paymentReference) + "</strong>)" : "") +
+          " within a few hours and confirm your order.";
 
       $("#successTitle").textContent = "Salamat, " + firstName + "!";
       $("#successText").innerHTML =
@@ -831,6 +917,8 @@
         id: orderNo,
         customer: { name: name, email: user ? user.email : "", phone: phone, address: address },
         payment: payment,
+        paymentStatus: isEwallet(payment) && paymentReference ? "Awaiting Verification" : "Unpaid",
+        paymentReference: paymentReference,
         items: state.cart.map(function (item) {
           const p = byId(item.id);
           return { name: p ? p.name : item.id, category: p ? p.category : "", price: p ? p.price : 0, qty: item.qty };

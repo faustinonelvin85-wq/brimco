@@ -24,6 +24,7 @@ Attach 3–4 of these to your post (Facebook shows them as a photo grid):
 | 9 | `09-admin-products-stock.jpg` | Admin products & stock control | Admin dashboard post |
 | 10 | `10-presentation-cover.jpg` | Presentation cover slide ("Online in 24 Hours") | Main FB post |
 | 11 | `11-presentation-pricing.jpg` | Pricing slide (₱18,000 one-time) | Pricing post |
+| 12 | `12-checkout-gcash.jpg` | Checkout with GCash payment panel (QR, exact amount, reference no.) | Payments / checkout post |
 
 **Suggested 4-photo combo for the main post:** `01-storefront-hero.jpg` → `07-admin-overview.jpg` → `08-admin-orders.jpg` → `11-presentation-pricing.jpg`
 
@@ -45,6 +46,7 @@ Ang **BRIMCO E-Commerce System** — kumpletong online store para sa mga **cloth
 ✨ **Para sa customers mo:**
 ✅ Browsable catalog — kita agad ang presyo at stock
 ✅ Cart & checkout — order in under a minute
+✅ GCash, Maya & Cash on Delivery — may QR code at reference number para sa e-wallet payments
 ✅ Promo codes — discounts at free shipping, valid talaga
 ✅ Order tracking — Pending → Confirmed → Shipped → Delivered
 ✅ Mobile-friendly — pang-phone talaga ang design
@@ -52,6 +54,7 @@ Ang **BRIMCO E-Commerce System** — kumpletong online store para sa mga **cloth
 📊 **Para sa'yo (owner):**
 ✅ Sales dashboard — kita lahat ng orders at kita
 ✅ Stock control — automatic nababawas, may low-stock alert
+✅ Payment verification — kita ang GCash/Maya reference number, isang click lang ang "Mark as Paid"
 ✅ Promo manager — gumawa ng sale codes kahit walang developer
 ✅ Secure cloud database — hindi mawawala ang records kahit masira ang phone/PC
 ✅ Anti-oversell — kahit 50 tao ang bumili ng last piece, isa lang ang mananalo. Guaranteed.
@@ -75,7 +78,7 @@ Kasama na: setup, deployment, logo/branding, training, at 1 month support. Free 
 
 🧢 **BRIMCO E-Commerce System — para sa Online Clothing/Cap & RTW Shops**
 
-Complete online store + admin dashboard + cloud database. Anti-oversell, promo codes, order tracking, mobile-friendly. Ikaw na ang may control sa lahat.
+Complete online store + admin dashboard + cloud database. Anti-oversell, GCash/Maya payments, promo codes, order tracking, mobile-friendly. Ikaw na ang may control sa lahat.
 
 💰 ₱18,000 one-time (no monthly fees, free hosting)
 ⏱️ Live in 3 days
@@ -94,7 +97,7 @@ Hi [Shop Name]! 👋 Nakita ko ang shop mo — ganda ng mga items! 🔥
 
 Quick question lang: napapagod ka na rin ba sa *"available pa ba?"* at manual na pag-track ng stocks?
 
-May **e-commerce system** akong ginawa para sa clothing/cap & RTW shops — kumpletong online store na may admin dashboard, automatic stock, at anti-oversell. Hindi na mauulit ang double-selling at hindi na mawawala ang orders.
+May **e-commerce system** akong ginawa para sa clothing/cap & RTW shops — kumpletong online store na may admin dashboard, automatic stock, GCash/Maya payments, at anti-oversell. Hindi na mauulit ang double-selling at hindi na mawawala ang orders.
 
 ₱18,000 one-time, walang monthly fees, live in 3 days.
 

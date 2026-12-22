@@ -172,7 +172,8 @@
           "</div>" +
           '<p class="acct-order-items">' + items + "</p>" +
           '<div class="acct-order-foot">' +
-            "<span>" + formatDate(order.createdAt) + " · " + escapeHtml(order.payment) + "</span>" +
+            "<span>" + formatDate(order.createdAt) + " · " + escapeHtml(order.payment) +
+              (order.paymentStatus ? " · " + escapeHtml(order.paymentStatus) : "") + "</span>" +
             "<strong>" + peso(order.total) + "</strong>" +
           "</div>" +
           '<button type="button" class="link-btn acct-receipt-btn" data-receipt="' + escapeHtml(order.id) + '">View receipt</button>' +

@@ -33,6 +33,8 @@ create table if not exists brimco_orders (
   customer_phone   text default '',
   customer_address text default '',
   payment          text not null default 'Cash on Delivery',
+  payment_status   text not null default 'Unpaid',
+  payment_reference text not null default '',
   items            jsonb not null default '[]'::jsonb,
   subtotal         numeric not null default 0,
   discount         numeric not null default 0,
@@ -44,6 +46,11 @@ create table if not exists brimco_orders (
   created_at       timestamptz default now(),
   updated_at       timestamptz default now()
 );
+
+-- v2.1 migration: add e-wallet payment tracking columns to
+-- existing databases (safe to re-run).
+alter table brimco_orders add column if not exists payment_status text not null default 'Unpaid';
+alter table brimco_orders add column if not exists payment_reference text not null default '';
 
 create index if not exists brimco_orders_user_idx on brimco_orders (user_id);
 
@@ -100,6 +107,9 @@ declare
   v_user_id      text;
   v_order_id     text;
   v_status       text;
+  v_payment      text;
+  v_pay_status   text;
+  v_pay_ref      text;
   v_order_items  jsonb := '[]'::jsonb;
   v_customer     jsonb;
   v_email        text;
@@ -206,16 +216,27 @@ begin
     v_status := 'Pending';
   end if;
 
+  -- payment method + e-wallet reference (GCash / Maya).
+  -- payment_status is derived here, never trusted from the client.
+  v_payment := coalesce(nullif(btrim(payload->>'payment'), ''), 'Cash on Delivery');
+  v_pay_ref := upper(left(btrim(coalesce(payload->>'payment_reference', '')), 40));
+  if v_payment in ('GCash', 'Maya') and v_pay_ref <> '' then
+    v_pay_status := 'Awaiting Verification';
+  else
+    v_pay_status := 'Unpaid';
+  end if;
+
   -- ---------- insert the order ----------
   insert into brimco_orders (
     id, user_id, customer_name, customer_email, customer_phone,
-    customer_address, payment, items, subtotal, discount, promo,
+    customer_address, payment, payment_status, payment_reference,
+    items, subtotal, discount, promo,
     shipping, total, status, stock_restored, created_at, updated_at
   ) values (
     v_order_id, v_user_id,
     coalesce(v_customer->>'name', 'Guest'), v_email,
     coalesce(v_customer->>'phone', ''), coalesce(v_customer->>'address', ''),
-    coalesce(payload->>'payment', 'Cash on Delivery'),
+    v_payment, v_pay_status, v_pay_ref,
     v_order_items, v_subtotal, v_discount, v_promo_code,
     v_shipping, v_subtotal - v_discount + v_shipping,
     v_status, false, now(), now()
@@ -230,7 +251,9 @@ begin
       'phone', coalesce(v_customer->>'phone', ''),
       'address', coalesce(v_customer->>'address', '')
     ),
-    'payment', coalesce(payload->>'payment', 'Cash on Delivery'),
+    'payment', v_payment,
+    'paymentStatus', v_pay_status,
+    'paymentReference', v_pay_ref,
     'items', v_order_items,
     'subtotal', v_subtotal,
     'discount', v_discount,
@@ -346,6 +369,22 @@ create policy "promos admin insert" on brimco_promos for insert
 -- With Supabase Auth enabled, password resets go through Auth
 -- (resetPasswordForEmail), so this table stays locked. It is only
 -- used by the local demo mode, which never touches the cloud.
+
+-- ============================================================
+-- 3) BASE TABLE GRANTS
+-- Supabase does not grant table privileges to anon / authenticated
+-- by default. RLS policies above decide which ROWS each role can
+-- touch; these grants only allow the roles to reach the tables.
+-- ============================================================
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table
+  brimco_users, brimco_orders, brimco_stock, brimco_promos, brimco_resets
+  to authenticated;
+-- Guests (anon): storefront reads + place_order() RPC only.
+-- RLS still limits anon to public stock/promo reads.
+grant select, insert, update on table
+  brimco_users, brimco_orders, brimco_stock, brimco_promos, brimco_resets
+  to anon;
 
 
 

@@ -893,6 +893,53 @@
   font-weight: 600;
 }
 
+/* ---------- Payment verification (GCash / Maya) ---------- */
+.pay-pill {
+  margin-top: 5px;
+  font-size: 0.66rem;
+  padding: 2px 8px;
+}
+
+.status-pill.pay-paid {
+  background: #e2f1e8;
+  color: var(--green);
+}
+
+.status-pill.pay-await {
+  background: #fdf0d6;
+  color: #8a5a08;
+}
+
+.status-pill.pay-unpaid {
+  background: var(--paper);
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.pay-verify-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.pay-verify-row .btn {
+  min-height: 40px;
+  padding: 8px 18px;
+  font-size: 0.82rem;
+}
+
+.pay-verify-hint {
+  flex: 1;
+  min-width: 180px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
 /* ---------- Toasts (admin) ---------- */
 .toasts {
   position: fixed;

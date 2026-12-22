@@ -461,6 +461,26 @@
               <label class="pay-option"><input type="radio" name="payment" value="Maya" /><span>Maya</span></label>
             </div>
           </fieldset>
+          <div class="ewallet-panel" id="ewalletPanel" hidden>
+            <div class="ewallet-top">
+              <div class="ewallet-info">
+                <p class="ewallet-kicker">Pay with <span id="ewalletLabel">GCash</span></p>
+                <p class="ewallet-amount" id="ewalletAmount">₱0</p>
+                <p class="ewallet-to">Send to <b id="ewalletNumber">0966 349 4590</b><br><span id="ewalletName">Nelvin Faustino</span></p>
+              </div>
+              <div class="ewallet-qr" id="ewalletQr" aria-label="Payment QR code"></div>
+            </div>
+            <ol class="ewallet-steps">
+              <li>Open <b id="ewalletApp">GCash</b> and scan the QR code, or send the exact amount to the number above.</li>
+              <li>Copy the <b>reference number</b> from your <span id="ewalletApp2">GCash</span> receipt.</li>
+              <li>Paste it below so we can verify your payment.</li>
+            </ol>
+            <div class="field">
+              <label for="coPaymentRef">Payment reference number</label>
+              <input type="text" id="coPaymentRef" name="paymentRef" autocomplete="off" autocapitalize="characters" placeholder="e.g. 1234567890123" maxlength="24" />
+              <p class="field-error" id="coPaymentRefErr" aria-live="polite"></p>
+            </div>
+          </div>
           <div class="promo-box" id="promoBox">
             <div class="promo-row">
               <input type="text" id="promoInput" placeholder="Promo code (try BRIMCO10)" autocomplete="off" />
@@ -473,7 +493,7 @@
             <p class="promo-msg" id="promoMsg" aria-live="polite"></p>
           </div>
           <button type="submit" class="btn btn-primary btn-block" id="placeOrderBtn">Place order</button>
-          <p class="demo-note">This is a demo storefront — no real payment will be processed.</p>
+          <p class="demo-note">Secure checkout — GCash, Maya &amp; Cash on Delivery accepted. E-wallet payments are verified by our team.</p>
         </form>
       </div>
 
@@ -631,6 +651,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="js/supabase-config.js"></script>
   <script src="js/supabase.js"></script>
+  <script src="js/payment-config.js"></script>
   <script src="js/store.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script src="js/email-config.js"></script>

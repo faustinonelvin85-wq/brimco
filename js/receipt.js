@@ -115,7 +115,10 @@
       (customer.address ? esc(customer.address) : "") +
       "</div>" +
       '<h3 class="rc-sec">Order details</h3>' +
-      '<div class="rc-meta">Placed ' + esc(fmtDate(order.createdAt)) + "<br>Payment: <b>" + esc(order.payment || "Cash on Delivery") + "</b></div>" +
+      '<div class="rc-meta">Placed ' + esc(fmtDate(order.createdAt)) + "<br>Payment: <b>" + esc(order.payment || "Cash on Delivery") + "</b>" +
+        (order.paymentStatus ? " · " + esc(order.paymentStatus) : "") +
+        (order.paymentReference ? "<br>Reference no.: <b>" + esc(order.paymentReference) + "</b>" : "") +
+        "</div>" +
       '<h3 class="rc-sec">Items</h3>' +
       "<table>" + linesOf(order) + rowsOf(order) + "</table>" +
       "</div>" +

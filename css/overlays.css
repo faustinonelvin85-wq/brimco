@@ -739,6 +739,112 @@
   outline-offset: 2px;
 }
 
+/* ---------- E-wallet payment panel (GCash / Maya) ---------- */
+.ewallet-panel {
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1.5px solid var(--accent);
+  border-radius: 16px;
+  background: linear-gradient(160deg, #fffaf0, var(--white));
+  display: grid;
+  gap: 12px;
+}
+
+.ewallet-panel[hidden] {
+  display: none;
+}
+
+.ewallet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ewallet-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.ewallet-amount {
+  margin: 2px 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.ewallet-to {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.ewallet-to b {
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+
+.ewallet-qr {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--line-strong);
+  background: var(--white);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.ewallet-qr img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.ewallet-qr-ph {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.ewallet-steps {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.ewallet-steps b {
+  color: var(--ink);
+}
+
+.ewallet-panel .field {
+  margin: 0;
+}
+
+@media (max-width: 420px) {
+  .ewallet-qr {
+    width: 76px;
+    height: 76px;
+  }
+}
+
 .demo-note {
   margin-top: 11px;
   text-align: center;

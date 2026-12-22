@@ -26,6 +26,7 @@
   };
 
   var STATUSES = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+  var PAYMENT_STATUSES = ["Unpaid", "Awaiting Verification", "Paid"];
   var FREE_SHIP = 1500;
   var FLAT_SHIP = 79;
   var CATALOGUE = window.CAP_PRODUCTS || [];
@@ -360,6 +361,7 @@
           address: String(customer.address || "").trim()
         },
         payment: String(payload.payment || "Cash on Delivery"),
+        payment_reference: String(payload.paymentReference || "").trim().toUpperCase().slice(0, 40),
         items: items,
         promoCode: payload.promoCode || ""
       };
@@ -410,6 +412,9 @@
     }
 
     var shipping = freeShip ? 0 : shippingFor(subtotal);
+    var payment = String(payload.payment || "Cash on Delivery");
+    var payRef = String(payload.paymentReference || "").trim().toUpperCase().slice(0, 40);
+    var payStatus = (payment === "GCash" || payment === "Maya") && payRef ? "Awaiting Verification" : "Unpaid";
 
     var order = {
       id: makeOrderId(list),
@@ -420,7 +425,9 @@
         phone: String(customer.phone || (user ? user.phone : "") || "").trim(),
         address: String(customer.address || "").trim()
       },
-      payment: String(payload.payment || "Cash on Delivery"),
+      payment: payment,
+      paymentStatus: payStatus,
+      paymentReference: payRef,
       items: items,
       subtotal: subtotal,
       discount: discount,
@@ -488,6 +495,21 @@
         (order.items || []).forEach(function (item) { cl.pushStock(item.id, getStockFor(item.id)); });
       }
     }
+    return true;
+  }
+
+  /* Update the e-wallet payment verification state for an order.
+     paymentStatus: "Unpaid" | "Awaiting Verification" | "Paid". */
+  function updateOrderPayment(orderId, paymentStatus) {
+    if (PAYMENT_STATUSES.indexOf(paymentStatus) === -1) return false;
+    var list = getOrders();
+    var order = list.filter(function (o) { return o.id === orderId; })[0];
+    if (!order) return false;
+    order.paymentStatus = paymentStatus;
+    order.updatedAt = nowISO();
+    saveOrders(list);
+    var cl = cloud();
+    if (cl) cl.pushOrder(order);
     return true;
   }
 
@@ -651,6 +673,8 @@
     var created = new Date();
     created.setDate(created.getDate() - opts.daysAgo);
     created.setHours(9 + ((opts.hour || 0) % 10), 15, 0, 0);
+    var payment = opts.payment || "Cash on Delivery";
+    var isEwallet = payment === "GCash" || payment === "Maya";
     return {
       id: opts.id,
       userId: opts.userId || null,
@@ -660,7 +684,9 @@
         phone: opts.phone || "0917 123 4567",
         address: opts.address || "Quezon City, Metro Manila"
       },
-      payment: opts.payment || "Cash on Delivery",
+      payment: payment,
+      paymentStatus: opts.paymentStatus || (isEwallet ? (opts.status === "Pending" ? "Awaiting Verification" : "Paid") : "Unpaid"),
+      paymentReference: opts.paymentReference || (isEwallet ? opts.id.replace("BR-", "") + "8801" : ""),
       items: items,
       subtotal: subtotal,
       shipping: shipping,
@@ -769,6 +795,8 @@
     getOrdersForUser: getOrdersForUser,
     createOrder: createOrder,
     updateOrderStatus: updateOrderStatus,
+    updateOrderPayment: updateOrderPayment,
+    PAYMENT_STATUSES: PAYMENT_STATUSES,
 
     listPromos: listPromos,
     validatePromo: validatePromo,

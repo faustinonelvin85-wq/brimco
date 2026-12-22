@@ -120,6 +120,8 @@
       customer_phone: c.phone || "",
       customer_address: c.address || "",
       payment: o.payment || "Cash on Delivery",
+      payment_status: o.paymentStatus || "Unpaid",
+      payment_reference: o.paymentReference || "",
       items: o.items || [],
       subtotal: o.subtotal || 0, discount: o.discount || 0,
       promo: o.promo || "", shipping: o.shipping || 0,
@@ -139,6 +141,8 @@
         address: r.customer_address || ""
       },
       payment: r.payment || "Cash on Delivery",
+      paymentStatus: r.payment_status || "Unpaid",
+      paymentReference: r.payment_reference || "",
       items: Array.isArray(r.items) ? r.items : [],
       subtotal: Number(r.subtotal) || 0,
       discount: Number(r.discount) || 0,

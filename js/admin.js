@@ -13,12 +13,18 @@
   if (!DB) return;
 
   var STATUSES = DB.STATUSES;
+  var PAYMENT_STATUSES = DB.PAYMENT_STATUSES || ["Unpaid", "Awaiting Verification", "Paid"];
   var STATUS_CLASS = {
     Pending: "st-pending",
     Confirmed: "st-confirmed",
     Shipped: "st-shipped",
     Delivered: "st-delivered",
     Cancelled: "st-cancelled"
+  };
+  var PAY_CLASS = {
+    "Paid": "pay-paid",
+    "Awaiting Verification": "pay-await",
+    "Unpaid": "pay-unpaid"
   };
 
   var VALID_VIEWS = { overview: 1, orders: 1, customers: 1, products: 1 };
@@ -63,6 +69,15 @@
     return '<span class="status-pill ' + (STATUS_CLASS[status] || "st-pending") + '">' + escapeHtml(status) + "</span>";
   }
 
+  function payStatusOf(order) {
+    return order.paymentStatus || "Unpaid";
+  }
+
+  function payStatusPill(order) {
+    var st = payStatusOf(order);
+    return '<span class="status-pill pay-pill ' + (PAY_CLASS[st] || "pay-unpaid") + '">' + escapeHtml(st) + "</span>";
+  }
+
   function itemsLabel(order, max) {
     var parts = order.items.map(function (i) { return i.name + " × " + i.qty; });
     if (!max || parts.length <= max) return parts.join(", ");
@@ -80,7 +95,7 @@
   /* ---------- state ---------- */
   var state = {
     view: "overview",
-    filters: { query: "", status: "All", payment: "All" },
+    filters: { query: "", status: "All", payment: "All", payStatus: "All" },
     editingOrderId: null
   };
 
@@ -222,6 +237,9 @@
     var cancelled = orders.filter(function (o) { return o.status === "Cancelled"; });
     var needsAction = orders.filter(function (o) { return o.status === "Pending" || o.status === "Confirmed"; });
     var shipped = orders.filter(function (o) { return o.status === "Shipped"; });
+    var toVerify = orders.filter(function (o) {
+      return payStatusOf(o) === "Awaiting Verification" && o.status !== "Cancelled";
+    });
     var customers = DB.getUsers().filter(function (u) { return u.role === "customer"; });
     var buyingCustomers = customers.filter(function (u) {
       return orders.some(function (o) { return o.userId === u.id; });
@@ -251,6 +269,12 @@
         sub: needsAction.length
           ? "Pending / confirmed · " + shipped.length + " in transit"
           : "All caught up" + (shipped.length ? " · " + shipped.length + " in transit" : "")
+      },
+      {
+        label: "Verify payments",
+        value: String(toVerify.length),
+        sub: toVerify.length ? "E-wallet refs waiting for review" : "No payments waiting for review",
+        accent: toVerify.length > 0
       },
       {
         label: "Customers",
@@ -381,7 +405,7 @@
         '<td class="customer-cell"><strong>' + escapeHtml(order.customer.name) + "</strong>" +
           "<small>" + escapeHtml(order.customer.email || order.customer.phone || "") + "</small></td>" +
         '<td class="items-cell">' + escapeHtml(itemsLabel(order, 2)) + "</td>" +
-        '<td class="cell-muted">' + escapeHtml(order.payment) + "</td>" +
+        '<td class="cell-muted">' + escapeHtml(order.payment) + "<br>" + payStatusPill(order) + "</td>" +
         '<td class="cell-money">' + escapeHtml(peso(order.total)) + "</td>" +
         "<td>" + statusPill(order.status) + "</td>" +
         '<td><button type="button" class="row-btn" data-order-id="' + escapeHtml(order.id) + '">Manage</button></td>' +
@@ -395,6 +419,7 @@
     return DB.getOrders().filter(function (o) {
       if (state.filters.status !== "All" && o.status !== state.filters.status) return false;
       if (state.filters.payment !== "All" && o.payment !== state.filters.payment) return false;
+      if (state.filters.payStatus !== "All" && payStatusOf(o) !== state.filters.payStatus) return false;
       if (!terms.length) return true;
       var hay = [
         o.id,
@@ -403,6 +428,8 @@
         o.customer.phone,
         o.customer.address,
         o.payment,
+        payStatusOf(o),
+        o.paymentReference || "",
         o.status,
         o.items.map(function (i) { return i.name; }).join(" ")
       ].join(" ").toLowerCase();
@@ -594,6 +621,10 @@
     var paySel = $("#orderPaymentFilter");
     statusSel.innerHTML = optionsHTML(STATUSES, state.filters.status, "All statuses");
     paySel.innerHTML = optionsHTML(payments, state.filters.payment, "All payments");
+    var payStatusSel = $("#orderPayStatusFilter");
+    if (payStatusSel) {
+      payStatusSel.innerHTML = optionsHTML(PAYMENT_STATUSES, state.filters.payStatus, "All payment statuses");
+    }
   }
 
   $("#orderSearch").addEventListener("input", function () {
@@ -611,6 +642,14 @@
     renderOrders();
   });
 
+  var orderPayStatusFilter = $("#orderPayStatusFilter");
+  if (orderPayStatusFilter) {
+    orderPayStatusFilter.addEventListener("change", function () {
+      state.filters.payStatus = this.value;
+      renderOrders();
+    });
+  }
+
   /* ============================================================
      CSV EXPORT
      ============================================================ */
@@ -620,7 +659,7 @@
 
   $("#exportCsvBtn").addEventListener("click", function () {
     var rows = filteredOrders();
-    var header = ["Order ID", "Date", "Customer", "Email", "Phone", "Address", "Items", "Payment", "Promo", "Subtotal", "Discount", "Shipping", "Total", "Status"];
+    var header = ["Order ID", "Date", "Customer", "Email", "Phone", "Address", "Items", "Payment", "Payment status", "Payment reference", "Promo", "Subtotal", "Discount", "Shipping", "Total", "Status"];
     var lines = [header.map(csvCell).join(",")];
     rows.forEach(function (o) {
       lines.push([
@@ -632,6 +671,8 @@
         o.customer.address,
         o.items.map(function (i) { return i.name + " x" + i.qty; }).join("; "),
         o.payment,
+        payStatusOf(o),
+        o.paymentReference || "",
         o.promo || "",
         o.subtotal,
         o.discount || 0,
@@ -697,10 +738,29 @@
         "<h3>Payment &amp; timeline</h3>" +
         '<div class="order-customer-grid">' +
           "<span><strong>Payment method:</strong> " + escapeHtml(order.payment) + "</span>" +
+          "<span><strong>Payment status:</strong> " + payStatusPill(order) + "</span>" +
+          "<span><strong>Reference no.:</strong> " + escapeHtml(order.paymentReference || "—") + "</span>" +
           "<span><strong>Placed:</strong> " + escapeHtml(formatDateTime(order.createdAt)) + "</span>" +
           "<span><strong>Last update:</strong> " + escapeHtml(formatDateTime(order.updatedAt || order.createdAt)) + "</span>" +
           "<span><strong>Status:</strong> " + statusPill(order.status) + "</span>" +
         "</div>" +
+        payVerifyHTML(order) +
+      "</div>"
+    );
+  }
+
+  function payVerifyHTML(order) {
+    var paid = payStatusOf(order) === "Paid";
+    return (
+      '<div class="pay-verify-row">' +
+        '<button type="button" class="btn ' + (paid ? "btn-dark" : "btn-primary") + '" id="admTogglePaid">' +
+          (paid ? "↩ Mark as Unpaid" : "✓ Mark as Paid") +
+        "</button>" +
+        '<span class="pay-verify-hint">' +
+          (paid
+            ? "Payment confirmed — e-wallet reference verified."
+            : "Confirm once you see the payment in your GCash / Maya account.") +
+        "</span>" +
       "</div>"
     );
   }
@@ -725,6 +785,19 @@
     });
     if (dlBtn) dlBtn.addEventListener("click", function () {
       if (window.BRIMCO_RECEIPT) window.BRIMCO_RECEIPT.download(order);
+    });
+    var paidBtn = $("#admTogglePaid");
+    if (paidBtn) paidBtn.addEventListener("click", function () {
+      var next = payStatusOf(order) === "Paid" ? "Unpaid" : "Paid";
+      if (!DB.updateOrderPayment(order.id, next)) {
+        toast("Could not update payment status.");
+        return;
+      }
+      var updated = DB.getOrders().filter(function (o) { return o.id === order.id; })[0];
+      if (updated) fillOrderModal(updated);
+      populateOrderFilters();
+      renderAll();
+      toast("Order #" + order.id + " payment marked " + next);
     });
   }
 
