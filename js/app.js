@@ -775,24 +775,26 @@
     const api = accountApi();
     const user = api ? api.getUser() : null;
 
-    let order = null;
-    if (db) {
-      order = db.createOrder({
-        customer: { name: name, phone: phone, address: address, email: user ? user.email : "" },
-        payment: payment,
-        promoCode: state.promo ? state.promo.code : "",
-        items: state.cart.map(function (item) {
-          const p = byId(item.id);
-          return {
-            id: item.id,
-            name: p ? p.name : item.id,
-            category: p ? p.category : "",
-            price: p ? p.price : 0,
-            image: p ? p.image : "",
-            qty: item.qty
-          };
-        })
-      });
+    /* Cloud mode returns a promise; demo mode returns the order
+       synchronously. Both are handled here. */
+    const pending = db ? db.createOrder({
+      customer: { name: name, phone: phone, address: address, email: user ? user.email : "" },
+      payment: payment,
+      promoCode: state.promo ? state.promo.code : "",
+      items: state.cart.map(function (item) {
+        const p = byId(item.id);
+        return {
+          id: item.id,
+          name: p ? p.name : item.id,
+          category: p ? p.category : "",
+          price: p ? p.price : 0,
+          image: p ? p.image : "",
+          qty: item.qty
+        };
+      })
+    }) : null;
+
+    Promise.resolve(pending).then(function (order) {
       if (order && order.error) {
         showToast(order.message, "error");
         setPromoMsg(order.message, true);
@@ -807,66 +809,66 @@
       if (order && user) {
         showToast("Order #" + order.id + " saved to your account", "success");
       }
-    }
 
-    /* Fall back to client-side totals only if the DB layer is missing. */
-    const total = order ? order.total : cartTotal();
-    const orderNo = order ? order.id : "BR-" + Math.floor(100000 + Math.random() * 900000);
-    const shipping = order ? order.shipping : shippingFee();
-    const discount = order ? order.discount : promoDiscount();
+      /* Fall back to client-side totals only if the DB layer is missing. */
+      const total = order ? order.total : cartTotal();
+      const orderNo = order ? order.id : "BR-" + Math.floor(100000 + Math.random() * 900000);
+      const shipping = order ? order.shipping : shippingFee();
+      const discount = order ? order.discount : promoDiscount();
 
-    const paymentHtml = payment === "Cash on Delivery"
-      ? "Prepare <strong>" + peso(total) + "</strong> for Cash on Delivery."
-      : "We'll send a " + escapeHtml(payment) + " payment link to <strong>" + escapeHtml(phone) + "</strong>.";
+      const paymentHtml = payment === "Cash on Delivery"
+        ? "Prepare <strong>" + peso(total) + "</strong> for Cash on Delivery."
+        : "We'll send a " + escapeHtml(payment) + " payment link to <strong>" + escapeHtml(phone) + "</strong>.";
 
-    $("#successTitle").textContent = "Salamat, " + firstName + "!";
-    $("#successText").innerHTML =
-      'Your order <strong>#' + orderNo + "</strong> — " + count + " " + (count === 1 ? "cap" : "caps") +
-      (discount ? ' with <strong>' + peso(discount) + " off</strong>" : "") +
-      ", total <strong>" + peso(total) + "</strong>" + (shipping === 0 ? " (free shipping!)" : "") +
-      " — has been placed. " + paymentHtml + " Delivering to: " + escapeHtml(address) + ".";
+      $("#successTitle").textContent = "Salamat, " + firstName + "!";
+      $("#successText").innerHTML =
+        'Your order <strong>#' + orderNo + "</strong> — " + count + " " + (count === 1 ? "cap" : "caps") +
+        (discount ? ' with <strong>' + peso(discount) + " off</strong>" : "") +
+        ", total <strong>" + peso(total) + "</strong>" + (shipping === 0 ? " (free shipping!)" : "") +
+        " — has been placed. " + paymentHtml + " Delivering to: " + escapeHtml(address) + ".";
 
-    lastOrder = order || {
-      id: orderNo,
-      customer: { name: name, email: user ? user.email : "", phone: phone, address: address },
-      payment: payment,
-      items: state.cart.map(function (item) {
-        const p = byId(item.id);
-        return { name: p ? p.name : item.id, category: p ? p.category : "", price: p ? p.price : 0, qty: item.qty };
-      }),
-      subtotal: cartSubtotal(),
-      discount: discount,
-      promo: state.promo ? state.promo.code : "",
-      shipping: shipping,
-      total: total,
-      status: "Pending",
-      createdAt: new Date().toISOString()
-    };
+      lastOrder = order || {
+        id: orderNo,
+        customer: { name: name, email: user ? user.email : "", phone: phone, address: address },
+        payment: payment,
+        items: state.cart.map(function (item) {
+          const p = byId(item.id);
+          return { name: p ? p.name : item.id, category: p ? p.category : "", price: p ? p.price : 0, qty: item.qty };
+        }),
+        subtotal: cartSubtotal(),
+        discount: discount,
+        promo: state.promo ? state.promo.code : "",
+        shipping: shipping,
+        total: total,
+        status: "Pending",
+        createdAt: new Date().toISOString()
+      };
 
-    /* Order confirmation email — fire-and-forget, never blocks checkout. */
-    if (window.BRIMCO_EMAIL && lastOrder.customer.email) {
-      window.BRIMCO_EMAIL.sendOrderConfirmation(lastOrder).then(function (res) {
-        if (res && res.ok) {
-          const note = $("#successEmailNote");
-          if (note) {
-            note.textContent = "📬 A confirmation email was sent to " + lastOrder.customer.email + ".";
-            note.hidden = false;
+      /* Order confirmation email — fire-and-forget, never blocks checkout. */
+      if (window.BRIMCO_EMAIL && lastOrder.customer.email) {
+        window.BRIMCO_EMAIL.sendOrderConfirmation(lastOrder).then(function (res) {
+          if (res && res.ok) {
+            const note = $("#successEmailNote");
+            if (note) {
+              note.textContent = "📬 A confirmation email was sent to " + lastOrder.customer.email + ".";
+              note.hidden = false;
+            }
           }
-        }
-      });
-    }
+        });
+      }
 
-    state.cart = [];
-    removePromo();
-    saveCart();
-    syncCartUI();
+      state.cart = [];
+      removePromo();
+      saveCart();
+      syncCartUI();
 
-    $(".modal-panel", checkoutModal).setAttribute("aria-labelledby", "successTitle");
-    $("#checkoutView").hidden = true;
-    $("#successView").hidden = false;
-    const emailNote = $("#successEmailNote");
-    if (emailNote) emailNote.hidden = true;
-    $("#successViewReceipt").focus();
+      $(".modal-panel", checkoutModal).setAttribute("aria-labelledby", "successTitle");
+      $("#checkoutView").hidden = true;
+      $("#successView").hidden = false;
+      const emailNote = $("#successEmailNote");
+      if (emailNote) emailNote.hidden = true;
+      $("#successViewReceipt").focus();
+    });
   });
 
   /* ---------- Receipt buttons (checkout success) ---------- */

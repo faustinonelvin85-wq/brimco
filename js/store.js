@@ -145,6 +145,13 @@
     if (!isEmail(email)) return { ok: false, error: "Please enter a valid email address." };
     if (phone && !isPhone(phone)) return { ok: false, error: "Use a valid PH mobile number, e.g. 0917 123 4567." };
     if (password.length < 6) return { ok: false, error: "Password must be at least 6 characters." };
+
+    /* Cloud path: Supabase Auth handles the account + session. */
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      return cl.signUpAccount({ name: name, email: email, phone: phone, password: password });
+    }
+
     if (findUserByEmail(email)) return { ok: false, error: "An account with that email already exists. Try signing in." };
 
     var user = {
@@ -167,6 +174,10 @@
   }
 
   function login(email, password) {
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      return cl.signIn(email, password);
+    }
     var user = findUserByEmail(email);
     if (!user) return { ok: false, error: "No account found for that email. Create one first." };
     if (user.pass !== hashPassword(password)) return { ok: false, error: "Incorrect password. Please try again." };
@@ -175,6 +186,10 @@
   }
 
   function logout() {
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      cl.signOut();
+    }
     clearSession();
   }
 
@@ -196,6 +211,13 @@
   function requestPasswordReset(email) {
     var target = normaliseEmail(email);
     if (!isEmail(target)) return { ok: false, error: "Please enter a valid email address." };
+
+    /* Cloud path: Supabase Auth emails a real recovery message. */
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      return cl.requestResetEmail(target);
+    }
+
     var user = findUserByEmail(target);
     if (!user) return { ok: false, error: "No account found for that email." };
 
@@ -206,8 +228,8 @@
       expiresAt: Date.now() + 10 * 60 * 1000
     };
     write(KEY.resets, resets);
-    var cl = cloud();
-    if (cl) cl.pushReset(target, resets[target]);
+    var cl2 = cloud();
+    if (cl2) cl2.pushReset(target, resets[target]);
 
     /* Static hosting has no mail backend, so the demo returns the
        code inline instead of emailing it. */
@@ -215,6 +237,15 @@
   }
 
   function resetPassword(email, code, newPass) {
+    if (String(newPass || "").length < 6) return { ok: false, error: "Password must be at least 6 characters." };
+
+    /* Cloud path: verify the 6-digit code from the email, then set
+       the new password via Supabase Auth. */
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      return cl.verifyResetAndUpdate(email, code, newPass);
+    }
+
     var target = normaliseEmail(email);
     var resets = read(KEY.resets, {});
     var entry = resets[target];
@@ -226,7 +257,6 @@
       return { ok: false, error: "That code has expired. Request a new one." };
     }
     if (String(code).trim() !== entry.code) return { ok: false, error: "Incorrect reset code." };
-    if (String(newPass || "").length < 6) return { ok: false, error: "Password must be at least 6 characters." };
 
     var users = getUsers();
     var user = users.filter(function (u) { return normaliseEmail(u.email) === target; })[0];
@@ -236,10 +266,10 @@
     saveUsers(users);
     delete resets[target];
     write(KEY.resets, resets);
-    var cl = cloud();
-    if (cl) {
-      cl.pushUser(user);
-      cl.clearReset(target);
+    var cl2 = cloud();
+    if (cl2) {
+      cl2.pushUser(user);
+      cl2.clearReset(target);
     }
     return { ok: true, message: "Password updated. You can sign in now." };
   }
@@ -247,17 +277,24 @@
   function changePassword(currentPass, newPass) {
     var user = currentUser();
     if (!user) return { ok: false, error: "Please sign in first." };
+    if (String(newPass || "").length < 6) return { ok: false, error: "New password must be at least 6 characters." };
+
+    /* Cloud path: Supabase Auth updates the password server-side. */
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      return cl.updatePasswordCloud(newPass);
+    }
+
     var users = getUsers();
     var stored = users.filter(function (u) { return u.id === user.id; })[0];
     if (!stored) return { ok: false, error: "Account not found." };
     if (stored.pass !== hashPassword(currentPass)) return { ok: false, error: "Current password is incorrect." };
-    if (String(newPass || "").length < 6) return { ok: false, error: "New password must be at least 6 characters." };
     if (stored.pass === hashPassword(newPass)) return { ok: false, error: "New password must be different from the current one." };
 
     stored.pass = hashPassword(newPass);
     saveUsers(users);
-    var cl = cloud();
-    if (cl) cl.pushUser(stored);
+    var cl2 = cloud();
+    if (cl2) cl2.pushUser(stored);
     return { ok: true, message: "Password changed successfully." };
   }
 
@@ -308,7 +345,41 @@
 
     if (!items.length) return null;
 
-    /* Double-check stock right before creating the order. */
+    /* Cloud path: the database itself checks stock atomically,
+       revalidates the promo and recomputes the totals. */
+    var cl = cloud();
+    if (cl && cl.available && cl.available()) {
+      var user = currentUser();
+      var customer = payload.customer || {};
+      var rpcPayload = {
+        userId: payload.userId || (user ? user.id : "") || "",
+        customer: {
+          name: String(customer.name || (user ? user.name : "") || "Guest").trim(),
+          email: normaliseEmail(customer.email || (user ? user.email : "")),
+          phone: String(customer.phone || (user ? user.phone : "") || "").trim(),
+          address: String(customer.address || "").trim()
+        },
+        payment: String(payload.payment || "Cash on Delivery"),
+        items: items,
+        promoCode: payload.promoCode || ""
+      };
+      return cl.placeOrderRPC(rpcPayload).then(function (res) {
+        if (res.ok && res.order) {
+          /* Mirror the server's result into the local cache. */
+          var orders = getOrders();
+          orders.unshift(res.order);
+          saveOrders(orders);
+          (res.order.items || []).forEach(function (item) {
+            adjustStockLocal(item.id, -item.qty);
+          });
+          return res.order;
+        }
+        return { error: true, message: res.error || "The order could not be placed." };
+      });
+    }
+
+    /* Demo path: local double-check of stock right before creating
+       the order. */
     for (var i = 0; i < items.length; i += 1) {
       var available = getStockFor(items[i].id);
       if (available < items[i].qty) {
@@ -536,6 +607,16 @@
     return setStock(productId, getStockFor(productId) + (Number(delta) || 0));
   }
 
+  /* Update the local cache only — no cloud push. Used after the
+     server-side place_order() RPC, which already decremented the
+     cloud stock (and anon users are not allowed to write stock). */
+  function adjustStockLocal(productId, delta) {
+    var map = getStock();
+    map[productId] = Math.max(0, (Number(map[productId]) || 0) + (Number(delta) || 0));
+    write(KEY.stock, map);
+    return map[productId];
+  }
+
   /* ============================================================
      DEMO SEEDING
      ============================================================ */
@@ -703,9 +784,14 @@
 
   seedDemoData();
 
-  /* Cloud sync (Supabase) — pull remote state at boot; the
-     "brimco:cloudsync" event lets the UI re-render fresh data. */
+  /* Cloud sync (Supabase) — resolve the auth session, pull remote
+     state at boot; the "brimco:cloudsync" event lets the UI
+     re-render fresh data. */
   if (window.BRIMCO_SUPABASE && window.BRIMCO_SUPABASE.available()) {
-    window.BRIMCO_SUPABASE.pullAll();
+    if (window.BRIMCO_SUPABASE.bootSync) {
+      window.BRIMCO_SUPABASE.bootSync();
+    } else {
+      window.BRIMCO_SUPABASE.pullAll();
+    }
   }
 })();

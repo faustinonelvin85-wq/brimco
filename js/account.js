@@ -232,19 +232,35 @@
     }
   });
 
+  /* Cloud calls return promises; demo calls return plain objects.
+     This helper handles both, with a busy state on the button. */
+  function settle(promiseOrValue, btn, busyText, onDone) {
+    var original = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; if (busyText) btn.textContent = busyText; }
+    return Promise.resolve(promiseOrValue).then(function (res) {
+      if (btn) { btn.disabled = false; btn.textContent = original; }
+      onDone(res);
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = original; }
+      onDone({ ok: false, error: (err && err.message) || "Something went wrong. Please try again." });
+    });
+  }
+
   signinForm.addEventListener("submit", function (e) {
     e.preventDefault();
     var email = $("#siEmail").value;
     var pass = $("#siPass").value;
     if (!DB.isEmail(email)) return setMessage("Please enter a valid email address.", "error");
     if (!pass) return setMessage("Please enter your password.", "error");
-    var res = DB.login(email, pass);
-    if (!res.ok) return setMessage(res.error, "error");
-    clearMessage();
-    signinForm.reset();
-    syncHeader();
-    showUserView();
-    document.dispatchEvent(new CustomEvent("brimco:login", { detail: { user: res.user } }));
+    var btn = $("#signinSubmit") || signinForm.querySelector("button[type=submit], button");
+    settle(DB.login(email, pass), btn, "Signing in…", function (res) {
+      if (!res.ok) return setMessage(res.error, "error");
+      clearMessage();
+      signinForm.reset();
+      syncHeader();
+      showUserView();
+      document.dispatchEvent(new CustomEvent("brimco:login", { detail: { user: res.user } }));
+    });
   });
 
   signupForm.addEventListener("submit", function (e) {
@@ -253,13 +269,20 @@
     var email = $("#suEmail").value;
     var phone = $("#suPhone").value;
     var pass = $("#suPass").value;
-    var res = DB.signup({ name: name, email: email, phone: phone, password: pass });
-    if (!res.ok) return setMessage(res.error, "error");
-    clearMessage();
-    signupForm.reset();
-    syncHeader();
-    showUserView();
-    document.dispatchEvent(new CustomEvent("brimco:login", { detail: { user: res.user } }));
+    var btn = $("#signupSubmit") || signupForm.querySelector("button[type=submit], button");
+    settle(DB.signup({ name: name, email: email, phone: phone, password: pass }), btn, "Creating account…", function (res) {
+      if (!res.ok) return setMessage(res.error, "error");
+      clearMessage();
+      signupForm.reset();
+      if (res.needsConfirm) {
+        setMessage("Account created! Check your inbox and confirm your email, then sign in.", "info");
+        setTab("signin");
+        return;
+      }
+      syncHeader();
+      showUserView();
+      document.dispatchEvent(new CustomEvent("brimco:login", { detail: { user: res.user } }));
+    });
   });
 
   var signOutBtn = $("#accountSignOut");
@@ -312,28 +335,38 @@
     resetRequestBtn.addEventListener("click", function () {
       var email = $("#rsEmail").value;
       if (!DB.isEmail(email)) return setMessage("Please enter a valid email address.", "error");
+      var btn = resetRequestBtn;
+      btn.disabled = true;
       var res = DB.requestPasswordReset(email);
-      if (!res.ok) return setMessage(res.error, "error");
-      resetPendingEmail = String(email).trim().toLowerCase();
-      resetCodePanel.hidden = false;
-      resetRequestBtn.hidden = true;
+      Promise.resolve(res).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) return setMessage(r.error, "error");
+        resetPendingEmail = String(email).trim().toLowerCase();
+        resetCodePanel.hidden = false;
+        btn.hidden = true;
 
-      /* Prefer emailing the code; fall back to showing it on screen. */
-      if (window.BRIMCO_EMAIL && window.BRIMCO_EMAIL.isConfigured()) {
-        setMessage("Sending your reset code to " + email + "…", "info");
-        window.BRIMCO_EMAIL.sendResetCode(email, res.code).then(function (sent) {
-          if (sent && sent.ok) {
-            resetCodeNote.textContent = "📬 We emailed a 6-digit code to " + email + " (check your spam folder). It expires in 10 minutes.";
-            setMessage("Reset code sent. Enter it below with your new password.", "info");
-          } else {
-            resetCodeNote.textContent = "Demo reset code: " + res.code + " (valid for 10 minutes)";
-            setMessage("We couldn't send the email — here is your reset code instead.", "info");
-          }
-        });
-      } else {
-        resetCodeNote.textContent = "Demo reset code: " + res.code + " (valid for 10 minutes)";
-        setMessage("Reset code generated. Enter it below with your new password.", "info");
-      }
+        if (r.emailed) {
+          /* Supabase Auth sent a real recovery email. */
+          setMessage("Check your inbox — we sent a recovery message to " + email + ".", "info");
+          return;
+        }
+        /* Prefer emailing the code; fall back to showing it on screen. */
+        if (window.BRIMCO_EMAIL && window.BRIMCO_EMAIL.isConfigured()) {
+          setMessage("Sending your reset code to " + email + "…", "info");
+          window.BRIMCO_EMAIL.sendResetCode(email, r.code).then(function (sent) {
+            if (sent && sent.ok) {
+              resetCodeNote.textContent = "📬 We emailed a 6-digit code to " + email + " (check your spam folder). It expires in 10 minutes.";
+              setMessage("Reset code sent. Enter it below with your new password.", "info");
+            } else {
+              resetCodeNote.textContent = "Demo reset code: " + r.code + " (valid for 10 minutes)";
+              setMessage("We couldn't send the email — here is your reset code instead.", "info");
+            }
+          });
+        } else {
+          resetCodeNote.textContent = "Demo reset code: " + r.code + " (valid for 10 minutes)";
+          setMessage("Reset code generated. Enter it below with your new password.", "info");
+        }
+      });
     });
   }
   if (resetForm) {
@@ -342,13 +375,15 @@
       var code = $("#rsCode").value.trim();
       var pass = $("#rsPass").value;
       if (!resetPendingEmail) return setMessage("Request a reset code first.", "error");
-      var res = DB.resetPassword(resetPendingEmail, code, pass);
-      if (!res.ok) return setMessage(res.error, "error");
-      resetForm.reset();
-      showResetPanel(false);
-      setMessage(res.message, "info");
-      $("#siEmail").value = resetPendingEmail;
-      $("#siPass").focus();
+      var btn = resetForm.querySelector("button[type=submit], button");
+      settle(DB.resetPassword(resetPendingEmail, code, pass), btn, "Updating…", function (res) {
+        if (!res.ok) return setMessage(res.error, "error");
+        resetForm.reset();
+        showResetPanel(false);
+        setMessage(res.message, "info");
+        $("#siEmail").value = resetPendingEmail;
+        $("#siPass").focus();
+      });
     });
   }
 
@@ -360,15 +395,17 @@
       e.preventDefault();
       var current = $("#cpCurrent").value;
       var next = $("#cpNew").value;
-      var res = DB.changePassword(current, next);
-      if (!changePassMsg.hidden) changePassMsg.hidden = true;
-      changePassMsg.textContent = res.message || res.error;
-      changePassMsg.className = "account-msg " + (res.ok ? "info" : "error");
-      changePassMsg.hidden = false;
-      if (res.ok) {
-        changePassForm.reset();
-        setTimeout(function () { changePassMsg.hidden = true; }, 4000);
-      }
+      var btn = changePassForm.querySelector("button[type=submit], button");
+      settle(DB.changePassword(current, next), btn, "Saving…", function (res) {
+        if (!changePassMsg.hidden) changePassMsg.hidden = true;
+        changePassMsg.textContent = res.message || res.error;
+        changePassMsg.className = "account-msg " + (res.ok ? "info" : "error");
+        changePassMsg.hidden = false;
+        if (res.ok) {
+          changePassForm.reset();
+          setTimeout(function () { changePassMsg.hidden = true; }, 4000);
+        }
+      });
     });
   }
 

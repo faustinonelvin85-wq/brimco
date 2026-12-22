@@ -246,25 +246,18 @@
         var users = results[0], orders = results[1], stock = results[2], promos = results[3], resets = results[4];
         var changed = false;
 
-        /* USERS — cloud wins; seed cloud if it has none yet. */
-        if (users.ok) {
-          if (users.data && users.data.length) {
-            var remoteUsers = users.data.map(rowToUser);
-            var localUsers = readJSON("brimco.users.v1", []);
-            /* Keep any local-only users not yet in the cloud. */
-            remoteUsers.forEach(function (ru) {
-              var idx = localUsers.findIndex(function (lu) { return lu.id === ru.id; });
-              if (idx === -1) localUsers.push(ru);
-              else localUsers[idx] = ru;
-            });
-            writeJSON("brimco.users.v1", localUsers);
-            changed = true;
-          } else if (users.data) {
-            var locals = readJSON("brimco.users.v1", []);
-            if (locals.length) {
-              locals.forEach(function (lu) { pushUser(lu); });
-            }
-          }
+        /* USERS — cloud wins. With Supabase Auth the cloud only
+           ever returns the signed-in user's own row (or all rows
+           for admins); merge, never seed from local. */
+        if (users.ok && users.data && users.data.length) {
+          var localUsers = readJSON("brimco.users.v1", []);
+          users.data.map(rowToUser).forEach(function (ru) {
+            var idx = localUsers.findIndex(function (lu) { return lu.id === ru.id; });
+            if (idx === -1) localUsers.push(ru);
+            else localUsers[idx] = ru;
+          });
+          writeJSON("brimco.users.v1", localUsers);
+          changed = true;
         }
 
         /* ORDERS — cloud wins. */
@@ -348,9 +341,236 @@
     };
   }
 
+  /* ============================================================
+     AUTH — Supabase Auth (email + password)
+     Falls back to nothing when unconfigured; store.js keeps its
+     own local demo auth in that case.
+     ============================================================ */
+  function authError(msg) {
+    var m = String(msg || "");
+    if (/Invalid login credentials/i.test(m)) return "Incorrect email or password.";
+    if (/already registered/i.test(m)) return "An account with that email already exists. Try signing in.";
+    if (/Email not confirmed/i.test(m)) return "Please confirm your email first (check your inbox).";
+    if (/rate limit/i.test(m)) return "Too many attempts — please wait a minute and try again.";
+    return m || "Something went wrong. Please try again.";
+  }
+
+  function isAdminEmail(email) {
+    var list = CONFIG.adminEmails || [];
+    var target = String(email || "").toLowerCase();
+    return list.some(function (e) { return String(e).toLowerCase() === target; });
+  }
+
+  function mergeCachedUser(user) {
+    var users = readJSON("brimco.users.v1", []);
+    var idx = users.findIndex(function (u) { return u.id === user.id; });
+    if (idx === -1) users.push(user);
+    else users[idx] = user;
+    writeJSON("brimco.users.v1", users);
+  }
+
+  function profileRow(user) {
+    return {
+      id: user.id, name: user.name, email: user.email,
+      phone: user.phone || "", role: user.role || "customer",
+      pass: "", created_at: user.createdAt || new Date().toISOString()
+    };
+  }
+
+  /* Build the local user shape from an auth session + profile row. */
+  function userFromSession(sess, prof) {
+    return {
+      id: sess.user.id,
+      name: (prof && prof.name) || (sess.user.user_metadata && sess.user.user_metadata.name) || sess.user.email,
+      email: sess.user.email,
+      phone: (prof && prof.phone) || (sess.user.user_metadata && sess.user.user_metadata.phone) || "",
+      role: (prof && prof.role) || (isAdminEmail(sess.user.email) ? "admin" : "customer"),
+      createdAt: sess.user.created_at
+    };
+  }
+
+  function setLocalSession(user) {
+    mergeCachedUser(user);
+    writeJSON("brimco.session.v1", { userId: user.id, at: new Date().toISOString() });
+  }
+
+  function clearLocalSession() {
+    try { localStorage.removeItem("brimco.session.v1"); } catch (err) { /* ignore */ }
+  }
+
+  function authClient() {
+    return getClient().auth;
+  }
+
+  function signUpAccount(payload) {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("auth.signUp", function () {
+      return authClient().signUp({
+        email: String(payload.email).toLowerCase(),
+        password: String(payload.password),
+        options: { data: { name: payload.name, phone: payload.phone || "" } }
+      });
+    }).then(function (res) {
+      if (!res.ok) return { ok: false, error: authError(res.error && res.error.message) };
+      var data = res.data;
+      if (!data || !data.user) return { ok: false, error: "Signup failed — please try again." };
+      var role = isAdminEmail(data.user.email) ? "admin" : "customer";
+      var user = {
+        id: data.user.id,
+        name: payload.name,
+        email: String(payload.email).toLowerCase(),
+        phone: payload.phone || "",
+        role: role,
+        createdAt: data.user.created_at || new Date().toISOString()
+      };
+      if (data.session) {
+        /* email confirmation disabled — user is signed in right away */
+        setLocalSession(user);
+        pushUser(user);
+        return { ok: true, user: user };
+      }
+      /* email confirmation required — user must click the link first */
+      return { ok: true, needsConfirm: true, user: user };
+    });
+  }
+
+  function signIn(email, pass) {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("auth.signIn", function () {
+      return authClient().signInWithPassword({
+        email: String(email).toLowerCase(),
+        password: String(pass)
+      });
+    }).then(function (res) {
+      if (!res.ok) return { ok: false, error: authError(res.error && res.error.message) };
+      var sess = res.data;
+      if (!sess || !sess.session) return { ok: false, error: "Sign-in failed — please try again." };
+      /* fetch the profile row; create it on first sign-in */
+      return getClient().from("brimco_users").select("*").eq("id", sess.user.id).maybeSingle()
+        .then(function (pr) {
+          var prof = pr && pr.data ? pr.data : null;
+          var user = userFromSession(sess, prof);
+          setLocalSession(user);
+          if (!prof) {
+            /* first sign-in — insert the profile (allowed by RLS: own row) */
+            pushUser(user);
+          }
+          return { ok: true, user: user };
+        });
+    });
+  }
+
+  function signOut() {
+    clearLocalSession();
+    if (!available()) return Promise.resolve({ ok: true });
+    return guarded("auth.signOut", function () {
+      return authClient().signOut();
+    }).then(function (res) {
+      return { ok: !!res.ok };
+    });
+  }
+
+  function requestResetEmail(email) {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("auth.reset", function () {
+      return authClient().resetPasswordForEmail(String(email).toLowerCase(), {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+    }).then(function (res) {
+      if (!res.ok) return { ok: false, error: authError(res.error && res.error.message) };
+      return { ok: true, emailed: true };
+    });
+  }
+
+  function verifyResetAndUpdate(email, code, newPass) {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("auth.verifyOtp", function () {
+      return authClient().verifyOtp({
+        email: String(email).toLowerCase(),
+        token: String(code).trim(),
+        type: "recovery"
+      });
+    }).then(function (res) {
+      if (!res.ok) {
+        var msg = String((res.error && res.error.message) || "");
+        if (/expired|invalid/i.test(msg)) return { ok: false, error: "That code is invalid or has expired. Request a new one." };
+        return { ok: false, error: authError(msg) };
+      }
+      return guarded("auth.updatePassword", function () {
+        return authClient().updateUser({ password: String(newPass) });
+      }).then(function (up) {
+        if (!up.ok) return { ok: false, error: authError(up.error && up.error.message) };
+        return { ok: true, message: "Password updated. You can sign in now." };
+      });
+    });
+  }
+
+  function updatePasswordCloud(newPass) {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("auth.updatePassword", function () {
+      return authClient().updateUser({ password: String(newPass) });
+    }).then(function (res) {
+      if (!res.ok) return { ok: false, error: authError(res.error && res.error.message) };
+      return { ok: true, message: "Password changed successfully." };
+    });
+  }
+
+  /* Server-side atomic order via the place_order() RPC. */
+  function placeOrderRPC(payload) {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("rpc.place_order", function (c) {
+      return c.rpc("place_order", { payload: payload });
+    }).then(function (res) {
+      if (!res.ok) return { ok: false, error: authError(res.error && res.error.message) };
+      var body = res.data;
+      if (!body || body.ok === false) {
+        return { ok: false, error: (body && body.error) || "The order could not be placed." };
+      }
+      return { ok: true, order: body.order };
+    });
+  }
+
+  /* Boot sync: resolve the current auth session, then pull data. */
+  function authSync() {
+    if (!available()) return Promise.resolve({ ok: false, reason: "not-configured" });
+    return guarded("auth.getSession", function () {
+      return authClient().getSession();
+    }).then(function (res) {
+      var sess = res.ok && res.data ? res.data.session : null;
+      if (!sess) {
+        clearLocalSession();
+        return { ok: true, signedIn: false };
+      }
+      return getClient().from("brimco_users").select("*").eq("id", sess.user.id).maybeSingle()
+        .then(function (pr) {
+          var user = userFromSession(sess, pr && pr.data ? pr.data : null);
+          setLocalSession(user);
+          return { ok: true, signedIn: true, user: user };
+        });
+    });
+  }
+
+  function bootSync() {
+    if (!available()) return Promise.resolve({ ok: false });
+    return authSync().then(function (r) {
+      return pullAll().then(function (p) {
+        return { ok: true, signedIn: !!(r && r.signedIn), changed: !!(p && p.changed) };
+      });
+    });
+  }
+
   window.BRIMCO_SUPABASE = {
     available: available,
     pullAll: pullAll,
+    bootSync: bootSync,
+    authSync: authSync,
+    signUpAccount: signUpAccount,
+    signIn: signIn,
+    signOut: signOut,
+    requestResetEmail: requestResetEmail,
+    verifyResetAndUpdate: verifyResetAndUpdate,
+    updatePasswordCloud: updatePasswordCloud,
+    placeOrderRPC: placeOrderRPC,
     pushUser: pushUser,
     pushOrder: pushOrder,
     pushStock: pushStock,

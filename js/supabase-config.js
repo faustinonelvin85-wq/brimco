@@ -26,5 +26,9 @@ window.BRIMCO_SUPABASE_CONFIG = {
   url: "YOUR_PROJECT_URL",
 
   /* From Supabase dashboard → Project Settings → API → anon public. */
-  anonKey: "YOUR_ANON_KEY"
+  anonKey: "YOUR_ANON_KEY",
+
+  /* Emails that get the admin role automatically when their
+     profile is first created (used for the demo admin account). */
+  adminEmails: ["admin@brimco.ph"]
 };

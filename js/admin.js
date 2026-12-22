@@ -149,15 +149,23 @@
     var pass = $("#adPass").value;
     if (!DB.isEmail(email)) return setGateMessage("Please enter a valid admin email address.");
     if (!pass) return setGateMessage("Please enter your password.");
-    var res = DB.login(email, pass);
-    if (!res.ok) return setGateMessage(res.error);
-    if (res.user.role !== "admin") {
-      DB.logout();
-      return setGateMessage("That account doesn't have admin access. Customer accounts should sign in from the storefront.");
-    }
-    $("#adminLoginForm").reset();
-    syncGate();
-    toast("Welcome back, " + String(res.user.name || "Admin").split(/\s+/)[0] + "!");
+    var btn = $("#adminLoginForm").querySelector("button[type=submit], button");
+    var original = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Signing in…"; }
+    Promise.resolve(DB.login(email, pass)).then(function (res) {
+      if (btn) { btn.disabled = false; btn.textContent = original; }
+      if (!res.ok) return setGateMessage(res.error);
+      if (res.user.role !== "admin") {
+        DB.logout();
+        return setGateMessage("That account doesn't have admin access. Customer accounts should sign in from the storefront.");
+      }
+      $("#adminLoginForm").reset();
+      syncGate();
+      toast("Welcome back, " + String(res.user.name || "Admin").split(/\s+/)[0] + "!");
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = original; }
+      setGateMessage((err && err.message) || "Something went wrong. Please try again.");
+    });
   });
 
   $("#gateSwitchBtn").addEventListener("click", function () {
@@ -851,7 +859,7 @@
     }
     el.textContent = st.lastError
       ? "Supabase configured but the last sync failed: " + st.lastError
-      : "Connected to Supabase. Orders, users, stock, promos and reset codes sync to the cloud automatically.";
+      : "Connected to Supabase. Atomic stock + Row Level Security are active; orders, users, stock and promos sync automatically.";
   }
 
   var emailTestBtn = $("#emailTestBtn");
